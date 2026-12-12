@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-5FVXtATw6iCxF4RNmIIE5AkBmaDlqDQ4yT/TSYCuVSM=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-ALoqlXnZPQYFD/mXofwS+SfgLXgGDZMWYvsMBRntRak=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#190e15">
 <title>Подход</title>
@@ -72,22 +72,22 @@ const icons = {
 const icon = name => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';
 const el = selector => document.querySelector(selector);
 const key = 'podhod.v1';
-const backupKey = 'podhod.backup.v1';
+let backupKey = 'podhod.backup.v1';
 const id = () => globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)+Math.random().toString(36).slice(2);
 const escape = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const templateNames = ['Бицепс','Отжимания','Приседания','Подтягивания'];
 const initial = () => ({version:1,templates:templateNames.map(name=>({id:id(),name})),active:null,history:[]});
 let state = initial(), storageIssue = false;
-try {
-  const saved = localStorage.getItem(key);
-  if(saved) state = validate(JSON.parse(saved));
-} catch { storageIssue = true; }
 let backup = {days:14,lastExport:0};
-try {
+function loadBackupSettings(suffix){
+  backupKey='podhod.backup.v1'+suffix;
+  backup={days:14,lastExport:0};
+  try {
   const saved = JSON.parse(localStorage.getItem(backupKey));
   if([0,7,14].includes(saved?.days))backup.days=saved.days;
   if(Number.isFinite(saved?.lastExport)&&saved.lastExport>0)backup.lastExport=saved.lastExport;
-} catch {}
+  } catch {}
+}
 let tab='work', selectedDay=null, month=new Date(), dialogMode='', timer, formOrigin=null;
 const dateKey = value => {
   const d = new Date(value);

@@ -4,6 +4,8 @@ const Cloud = (()=>{
   const apiKey='sb_publishable_y0waVgOIMmNIjPjspt9uhw_HxAqS0Ge';
   const site='https://vol0shin.github.io/treniy/';
   const authKey='podhod.session.v1', verifierKey='podhod.confirm.v1';
+  const originalKey='podhod.v1';
+  let key=originalKey;
   const read=k=>JSON.parse(localStorage.getItem(k)||'null');
   const profile=el('#profile'), gear=el('[data-a=settings]');
   const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
@@ -15,6 +17,22 @@ const Cloud = (()=>{
   const dirty=()=>!!meta&&meta.rev!==meta.base;
   const sameSession=()=>session&&read(authKey)?.login===session.login;
   const locked=fn=>navigator.locks?navigator.locks.request('podhod-cloud',fn):fn();
+  // Keep the first device's existing key. Other accounts use separate caches.
+  function loadProfile(uid){
+    if(uid&&!uuid(uid))throw Error('profile');
+    const original=read(originalKey);
+    const other=original?._cloud&&original._cloud.uid!==uid;
+    key=other&&uid?originalKey+'.'+uid:originalKey;
+    const disk=other&&!uid?null:read(key);
+    const m=disk?._cloud||null;
+    if(m&&(!uid||m.uid!==uid||![m.rev,m.base].every(x=>x===null||uuid(x))))throw Error('metadata');
+    state=disk?validate(disk):initial();
+    meta=m;
+    legacy=!!disk&&!meta&&!!localChanges(state);
+    loadBackupSettings(key.slice(originalKey.length));
+    importCopy=null;tab='work';selectedDay=null;month=new Date();
+    el('#notice').textContent='';
+  }
   function setStatus(s){
     status=s;
     const label=!session?'Войти':conflict?'Сверить':dirty()?'На телефоне':'Профиль';
@@ -55,12 +73,26 @@ const Cloud = (()=>{
       '<label class="field">Пароль<input type="password" name="password" required autocomplete="'+(signup?'new-password':'current-password')+'" '+(signup?'minlength="10" placeholder="От 10 символов"':'')+'></label>'+
       '<p class="error" role="alert">'+escape(msg)+'</p>'+
       '<button type="submit" class="primary">'+(signup?'Зарегистрироваться':'Войти')+'</button>'+
-      (signup?'<small>Регистрация доступна только владельцу.</small>':'')+'</form>');
+      (signup?'<small id="capacity" role="status">Проверяем свободные места…</small>':'')+'</form>');
+    if(signup)checkCapacity(el('#auth'));
     el('#auth').onsubmit=e=>{
       e.preventDefault();
       const f=e.currentTarget;
       submit(f,signup,f.elements.email.value.trim().toLowerCase(),f.elements.password.value);
     };
+  }
+  async function checkCapacity(form){
+    const hint=form.querySelector('#capacity'),btn=form.querySelector('[type=submit]');
+    btn.disabled=true;
+    try{
+      const result=await request('/rest/v1/rpc/podhod_signup_status',{});
+      if(result==='full')hint.textContent='Все 10 мест заняты. Если аккаунт уже есть, выбери «Вход».';
+      else if(result==='open'){
+        hint.textContent='Подтверди почту, чтобы получить место. Всего 10 аккаунтов.';
+        btn.disabled=false;
+      }else hint.textContent='Регистрация пока закрыта. Если аккаунт уже есть, выбери «Вход».';
+    }catch{hint.textContent='Не удалось проверить места. Проверь интернет и открой регистрацию снова.'}
+    for(const input of form.querySelectorAll('input'))input.disabled=btn.disabled;
   }
   function message(e){
     if(e.status===429)return 'Слишком много попыток. Попробуй позже.';
@@ -69,7 +101,8 @@ const Cloud = (()=>{
     if(e.code==='user_already_exists')return 'Почта уже зарегистрирована. Открой «Вход».';
     if(e.code==='invalid_credentials')return 'Проверь почту и пароль.';
     if(e.name==='QuotaExceededError')return 'На телефоне не хватает места.';
-    if(e.status)return 'Нет доступа. Проверь почту владельца и подтверждение регистрации.';
+    if(e.code==='email_address_not_authorized')return 'Отправка писем на этот адрес пока недоступна.';
+    if(e.status)return 'Не удалось войти. Проверь адрес и подтверждение почты.';
     return 'Не удалось подключиться. Проверь интернет и повтори.';
   }
   async function request(path,body,token,method='POST',extra={}){
@@ -86,7 +119,7 @@ const Cloud = (()=>{
   }
   const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   async function submit(form,signup,email,password){
-    if(authBusy)return;
+    if(authBusy||form.querySelector('[type=submit]').disabled)return;
     authBusy=true;
     const submitButton=form.querySelector('[type=submit]');
     submitButton.disabled=true;
@@ -94,6 +127,9 @@ const Cloud = (()=>{
     try{
       let token;
       if(signup){
+        if(await request('/rest/v1/rpc/podhod_signup_status',{})!=='open'){
+          await checkCapacity(form);return;
+        }
         const verifier=b64(crypto.getRandomValues(new Uint8Array(48)));
         const challenge=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
         localStorage.setItem(verifierKey,verifier);
@@ -107,7 +143,7 @@ const Cloud = (()=>{
       }else token=await request('/auth/v1/token?grant_type=password',{email,password});
       await signIn(token);
     }catch(e){if(form.isConnected)err.textContent=message(e);else note(message(e))}
-    finally{authBusy=false;submitButton.disabled=false}
+    finally{authBusy=false;submitButton.disabled=form.elements.email.disabled}
   }
   function confirmation(email){
     openDialog('confirm-email','Подтверди почту','<form id="verify" class="stack auth-form" method="post">'+
@@ -150,7 +186,7 @@ const Cloud = (()=>{
   }
   async function signIn(token){
     const next=sessionData(token),entry=await fetchEntry(next);
-    if(meta&&meta.uid!==next.uid)throw Error('profile');
+    loadProfile(next.uid);
     if(!meta&&!legacy){
       store(entry?.journal||state,{uid:next.uid,rev:entry?.revision||null,base:entry?.revision||null});
       if(entry)state=entry.journal;
@@ -205,6 +241,7 @@ const Cloud = (()=>{
     const desc=d=>d.history.length+' в истории'+(d.active?', есть активная тренировка':'')+', шаблонов '+d.templates.length;
     openDialog('compare',entry?'Две версии дневника':'Перенести тренировки?',
       '<div class="stack"><div class="panel"><h3>На телефоне</h3><small>'+desc(state)+'</small></div>'+
+      '<small class="session-line">Аккаунт '+escape(session.email)+'</small>'+
       (entry?'<div class="panel"><h3>В облаке</h3><small>'+desc(entry.journal)+'</small><br><small>'+escape(when(entry.updated_at))+'</small></div>'+
       '<p class="muted">Выбранная версия заменит другую. Сначала можно скачать обе копии.</p>':
       '<p class="muted">История, шаблоны и текущая тренировка сохранятся в личном аккаунте.</p>')+
@@ -277,7 +314,7 @@ const Cloud = (()=>{
   }
   function expire(){
     if(sameSession())localStorage.removeItem(authKey);
-    session=null;conflict=null;close();el('#modal').replaceChildren();display(false);
+    session=null;conflict=null;loadProfile();close();el('#modal').replaceChildren();display(false);
     auth(false,'Войди снова. Записи остались на телефоне.');
   }
   async function sync(){
@@ -319,7 +356,7 @@ const Cloud = (()=>{
       });
     }finally{
       localStorage.removeItem(verifierKey);
-      session=null;conflict=null;leaving=false;tab='work';selectedDay=null;importCopy=null;
+      session=null;conflict=null;leaving=false;loadProfile();
       close();el('#modal').replaceChildren();display(false);
     }
   }
@@ -370,11 +407,8 @@ const Cloud = (()=>{
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
   async function start(){
     if(storageIssue)throw Error('storage');
-    const disk=read(key);
-    meta=disk?._cloud||null;
-    legacy=!!disk&&!meta&&!!localChanges(state);
     session=read(authKey);
-    if(meta&&(!uuid(meta.uid)||![meta.rev,meta.base].every(x=>x===null||uuid(x))))throw Error('metadata');
+    loadProfile(session?.uid);
     const url=new URL(location.href),code=url.searchParams.get('code');
     if(code||url.hash.includes('access_token=')||url.hash.includes('error=')){
       history.replaceState(null,'',url.pathname);
