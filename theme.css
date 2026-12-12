@@ -51,8 +51,7 @@ strong{font-weight:770}.sr-only{position:absolute;width:1px;height:1px;overflow:
 .shell,.sheet{width:min(100%,560px);margin:auto;min-height:100vh;min-height:100dvh}
 .top{padding:calc(16px + env(safe-area-inset-top)) var(--pad) 14px;position:relative;z-index:2}
 .brand{font-size:23px;font-weight:800;letter-spacing:-.062em;gap:9px}
-.mark{display:grid;place-items:center;width:37px;height:37px;color:var(--lime);background:var(--ink);border-radius:14px}
-.mark svg{width:23px;height:23px;transform:rotate(-30deg)}
+.mark{display:block;width:42px;height:42px;border-radius:14px;object-fit:cover;border:1px solid #e8eee8;box-shadow:0 2px 6px #203b2810}
 .account{gap:10px}
 #profile{width:auto;border-radius:24px;padding:2px;box-shadow:0 0 0 1px #e1ece6;background:white}
 #profile img{width:42px;height:42px;border-radius:50%;object-fit:contain}
@@ -75,8 +74,18 @@ strong{font-weight:770}.sr-only{position:absolute;width:1px;height:1px;overflow:
 }
 .nav button{display:flex;gap:9px;color:#425b51;border-radius:30px;align-items:center;justify-content:center;min-height:53px;font-size:14px}
 .nav button[aria-current=page]{background:var(--ink);color:white;box-shadow:0 3px 8px #18312a24}
-.nav button[aria-current=page] svg{color:#c4ff97}
-.nav svg{width:20px}.nav button:first-child svg,.recent-icon svg{transform:rotate(-28deg)}
+.nav-icon{
+  display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:13px;
+  color:#644997;background:linear-gradient(145deg,#fff,#e8defc);
+  box-shadow:inset 0 1px 2px #fff,0 1px 3px #31235e20
+}
+.nav button:first-child .nav-icon{color:#235841;background:linear-gradient(145deg,#fff,#d5f6db)}
+.nav button[aria-current=page] .nav-icon{color:#143629;background:linear-gradient(145deg,#e1ffb7,#9fec9e)}
+.nav button:last-child[aria-current=page] .nav-icon{color:#422d79;background:linear-gradient(145deg,#f6efff,#cdb9f8)}
+.nav .nav-icon svg{width:21px;height:21px;color:inherit}
+.nav button:first-child svg{transform:rotate(-24deg)}
+.recent-icon svg{transform:rotate(-28deg)}
+@media (max-width:370px){.nav-icon{width:29px;height:29px;border-radius:11px}.nav .nav-icon svg{width:18px;height:18px}}
 /* White studios and softly mirrored droplets */
 .showcase{position:relative;isolation:isolate}
 .studio{position:absolute;inset:0;display:grid;place-items:center;container-type:size}

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-GG7fkb3Qvtmx1Fi/Ug0IMUVsLxWB+rYD/SP2/T5Rov4=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-EEqJuQ0xrafs1/uLKnX+3lNjXkIzUz9EJ2juX9/94Do=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
-<title>Подход</title>
+<title>Треня</title>
 <link rel="preload" href="./manrope.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="./pod.webp" as="image">
 <link rel="stylesheet" href="./theme.css">
@@ -15,7 +15,7 @@
 </head>
 <body>
 <div class="shell">
-  <header class="top"><div class="brand"><span class="mark" id="mark"></span>Подход</div><div class="account"><button id="profile" type="button" data-cloud="account" hidden></button><button class="icon" data-a="settings" aria-label="Данные" hidden></button></div></header>
+  <header class="top"><div class="brand"><img class="mark" src="./icon-192.png?v=3" alt="" width="42" height="42">Треня</div><div class="account"><button id="profile" type="button" data-cloud="account" hidden></button><button class="icon" data-a="settings" aria-label="Данные" hidden></button></div></header>
   <main class="screen" id="screen"></main>
   <nav class="nav" id="nav" aria-label="Разделы" hidden></nav>
 </div>
@@ -25,6 +25,8 @@
 <script>
 'use strict';
 const icons = {
+  navLift:'<path d="M9 10.5h6v3H9z" fill="currentColor" stroke="none"/><rect x="4" y="6" width="5" height="12" rx="2"/><rect x="15" y="6" width="5" height="12" rx="2"/><path d="M2 10v4m20-4v4"/>',
+  navStats:'<path d="M4 20h16"/><rect x="5" y="11.5" width="2.7" height="5.5" rx="1.35" fill="currentColor" stroke="none"/><rect x="10.65" y="8.5" width="2.7" height="8.5" rx="1.35" fill="currentColor" stroke="none"/><rect x="16.3" y="4.5" width="2.7" height="12.5" rx="1.35" fill="currentColor" stroke="none"/>',
   logo:'<path d="M3 9v6m4-10v14M17 5v14m4-10v6M7 12h10" stroke-width="2.8"/>',
   mail:'<rect x="2.5" y="4.5" width="19" height="15" rx="4"/><path d="M3.5 6.5 10 12a3 3 0 0 0 4 0l6.5-5.5"/>',
   lock:'<rect x="4" y="10" width="16" height="11" rx="3.5"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14.5v2"/>',
@@ -141,13 +143,31 @@ function note(message){
   el('#notice').textContent=message;
   timer=setTimeout(()=>{el('#notice').textContent='';},4200);
 }
+function saveError(message){
+  const sheet=el('#modal[open] .sheet-body');
+  if(!sheet){note(message);return;}
+  let error=sheet.querySelector('[data-save-error]');
+  if(!error){
+    error=document.createElement('p');
+    error.dataset.saveError='';
+    error.className='error';
+    error.setAttribute('role','alert');
+    sheet.querySelector('form')?.before(error);
+    if(!error.isConnected)sheet.append(error);
+  }
+  error.textContent=message;
+  error.scrollIntoView({block:'nearest'});
+}
 function update(change){
   const copy=JSON.parse(JSON.stringify(state));
   change(copy);
-  if(!Cloud.save(copy))return;
+  if(!Cloud.save(copy)){
+    if(!storageIssue)saveError('Изменения не сохранены. Открой актуальную версию дневника и повтори.');
+    return false;
+  }
   state=copy;
   render();
-  if(storageIssue) note('Память недоступна. Выгрузите данные.');
+  return true;
 }
 function focusAction(name){el('[data-a="'+name+'"]')?.focus();}
 function recent(items){
@@ -232,7 +252,8 @@ function render(){
     }
     updateWeightFields(form);
   });
-  el('#nav').innerHTML=[['work','Тренировки','lift'],['stats','Статистика','chart']].map(([name,title,glyph])=>'<button data-a="tab" '+dataId(name)+' '+(tab===name?'aria-current="page"':'')+'>'+icon(glyph)+title+'</button>').join('');
+  el('#nav').innerHTML=[['work','Тренировки','navLift'],['stats','Статистика','navStats']].map(([name,title,glyph])=>
+    '<button data-a="tab" '+dataId(name)+' '+(tab===name?'aria-current="page"':'')+'><span class="nav-icon">'+icon(glyph)+'</span>'+title+'</button>').join('');
 }
 function openDialog(mode,title,content){
   const dialog=el('#modal');
@@ -241,7 +262,7 @@ function openDialog(mode,title,content){
   const kind=({auth:'pod',account:'pod',picker:'barbell',template:'barbell',cycle:'watch',detail:'medal',settings:'cloud',
     'confirm-email':'cloud',compare:'cloud','confirm-import':'cloud','confirm-finish':'medal','confirm-cancel':'watch','confirm-cycle':'watch'})[mode]||'cloud';
   dialog.dataset.mode=mode;
-  dialog.innerHTML='<div class="sheet"><header class="top"><div class="brand"><span class="mark">'+icon('logo')+'</span>Подход</div>'+
+  dialog.innerHTML='<div class="sheet"><header class="top"><div class="brand"><img class="mark" src="./icon-192.png?v=3" alt="" width="42" height="42">Треня</div>'+
     action('close','Закрыть','close')+'</header><div class="showcase"><div class="studio">'+artwork(kind)+'</div></div><div class="sheet-body">'+
     '<h2 id="modal-title" '+(mode==='auth'?'class="sr-only"':'')+'>'+escape(title)+'</h2>'+content+'</div></div>';
   dialog.scrollTop=0;
@@ -262,7 +283,7 @@ function settings(){
     '<label class="field">Напоминание о копии<select id="backup-days">'+
     [[0,'Выключено'],[7,'Раз в неделю'],[14,'Раз в две недели']].map(([days,name])=>'<option value="'+days+'" '+(days===backup.days?'selected':'')+'>'+name+'</option>').join('')+
     '</select></label>'+action('import','Импорт JSON','upload','secondary wide')+
-    action('export','Выгрузить JSON','download','primary wide')+
+    action('export','Выгрузить JSON','download','primary wide')+Cloud.importBackupAction()+
     (storageIssue?'<p class="error">Локальная память недоступна. Выгрузите данные перед закрытием.</p>':'')+'</div>');
 }
 function details(w){
@@ -294,13 +315,13 @@ document.addEventListener('click',event=>{
     case 'settings': settings(); break;
     case 'close': if(dialogMode==='template')picker();else close(); break;
     case 'start':
-      tab='work'; update(s=>{s.active={id:id(),started:new Date().toISOString(),exercises:[]};}); picker(); break;
+      if(update(s=>{s.active={id:id(),started:new Date().toISOString(),exercises:[]};})){tab='work';render();picker();} break;
     case 'picker': picker(); break;
     case 'new-template':
       openDialog('template','Новый шаблон','<form class="stack" data-form="template"><label class="field">Название<input name="name" required maxlength="70" placeholder="Например, сгибания с гантелями"></label><p class="error" hidden></p><button class="primary">Создать</button></form>'); break;
     case 'choose': {
       const template=state.templates.find(t=>t.id===value);
-      if(template){close();update(s=>addExercise(s,template));note('Упражнение добавлено');}
+      if(template&&update(s=>addExercise(s,template))){close();note('Упражнение добавлено');}
       break;
     }
     case 'cycle': {
@@ -310,7 +331,7 @@ document.addEventListener('click',event=>{
       updateWeightFields(el('[data-form=cycle]'));break;
     }
     case 'remove-set':
-      update(s=>findExercise(s,value).sets.splice(Number(index),1)); note('Подход убран');break;
+      if(update(s=>findExercise(s,value).sets.splice(Number(index),1)))note('Подход убран');break;
     case 'remove-cycle': {
       const c=findExercise(state,value).cycle;
       if(c.done.some(Boolean))confirmAction('confirm-cycle','Убрать цикл?','Отмеченные подходы сохранятся.', 'Убрать',dataId(value));
@@ -318,14 +339,14 @@ document.addEventListener('click',event=>{
       break;
     }
     case 'confirm-cycle':
-      close(); update(s=>{const ex=findExercise(s,value);ex.sets.push(...cycleSets(ex.cycle));ex.cycle=null;});break;
+      if(update(s=>{const ex=findExercise(s,value);ex.sets.push(...cycleSets(ex.cycle));ex.cycle=null;}))close();break;
     case 'finish':
       if(!workoutSets(state.active).length){note('Добавьте хотя бы один подход');break;}
       if(state.active.exercises.some(ex=>ex.cycle?.done.includes(false))){
         confirmAction('confirm-finish','Завершить тренировку?','В историю попадут выполненные подходы.','Завершить');break;
       }
       finish();break;
-    case 'confirm-finish': close(); finish();break;
+    case 'confirm-finish': if(finish())close();break;
     case 'cancel':
       if(state.history.some(w=>w.id===state.active.id)){
         confirmAction('confirm-cancel','Отменить продолжение?','В истории останется версия до возобновления.','Отменить продолжение');
@@ -333,7 +354,7 @@ document.addEventListener('click',event=>{
         confirmAction('confirm-cancel','Отменить тренировку?','Записанные подходы этой тренировки удалятся.','Отменить тренировку');
       }
       break;
-    case 'confirm-cancel': close();update(s=>{s.active=null;});break;
+    case 'confirm-cancel': if(update(s=>{s.active=null;}))close();break;
     case 'prev': case 'next':
       month=new Date(month.getFullYear(),month.getMonth()+(a==='next'?1:-1),1);selectedDay=null;render();focusAction(a);break;
     case 'day':
@@ -345,38 +366,40 @@ document.addEventListener('click',event=>{
       const workout=state.history.find(w=>w.id===value);
       if(!workout)break;
       const {finished,...active}=workout;
-      close();tab='work';selectedDay=null;
-      update(s=>{s.active=active;});
+      if(!update(s=>{s.active=active;}))break;
+      close();tab='work';selectedDay=null;render();
       window.scrollTo(0,0);
       break;
     }
     case 'active-workout':
       close();tab='work';selectedDay=null;render();window.scrollTo(0,0);break;
     case 'export': exportData();break;
+    case 'before-import': Cloud.downloadBeforeImport();break;
     case 'import':
       if(window.PodhodNative)window.PodhodNative.pickBackup();
       else el('#import').click();
       break;
     case 'confirm-import': {
       if(importCopy){
-        const copy=importCopy; importCopy=null;
-        tab='work';selectedDay=null;close();update(s=>Object.assign(s,copy));
-        if(!storageIssue)note('Данные восстановлены');
+        if(!Cloud.saveBeforeImport(state)||!update(s=>Object.assign(s,importCopy)))break;
+        importCopy=null;tab='work';selectedDay=null;close();render();
+        note('Данные восстановлены');
       }
       break;
     }
   }
 });
 function finish(){
-  update(s=>{
+  if(!update(s=>{
     const workout={...s.active,finished:new Date().toISOString()};
     const previous=s.history.findIndex(w=>w.id===workout.id);
     if(previous<0)s.history.push(workout);
     else s.history[previous]=workout;
     s.active=null;
-  });
-  if(!storageIssue)note('Тренировка сохранена');
+  }))return false;
+  note('Тренировка сохранена');
   window.scrollTo(0,0);
+  return true;
 }
 document.addEventListener('submit',event=>{
   const form=event.target.closest('[data-form]');
@@ -392,7 +415,7 @@ document.addEventListener('submit',event=>{
   switch(form.dataset.form){
     case 'set': {
       const reps=Number(values.get('reps'));
-      update(s=>findExercise(s,value).sets.push({reps,weight}));
+      if(!update(s=>findExercise(s,value).sets.push({reps,weight})))break;
       const next=[...document.querySelectorAll('[data-form=set]')].find(item=>item.dataset.id===value);
       if(next)next.elements.reps.value=reps;
       if(!storageIssue)note('Подход записан');
@@ -406,13 +429,14 @@ document.addEventListener('submit',event=>{
         error.textContent=duplicate?'Такой шаблон уже есть.':'Введите название.';break;
       }
       const template={id:id(),name};
-      close();update(s=>{s.templates.push(template);addExercise(s,template);});
+      if(!update(s=>{s.templates.push(template);addExercise(s,template);}))break;
+      close();
       if(!storageIssue)note('Шаблон создан');
       break;
     }
     case 'cycle': {
       const count=Number(values.get('count')), reps=Number(values.get('reps'));
-      close();update(s=>{findExercise(s,value).cycle={reps,weight,done:Array(count).fill(false)};});break;
+      if(update(s=>{findExercise(s,value).cycle={reps,weight,done:Array(count).fill(false)};}))close();break;
     }
   }
 });
@@ -430,7 +454,7 @@ document.addEventListener('change',event=>{
   if(!input.matches('[data-cycle]'))return;
   const {id:value,index}=input.dataset;
   const refocus=input.matches(':focus-visible');
-  update(s=>{findExercise(s,value).cycle.done[Number(index)]=input.checked;});
+  if(!update(s=>{findExercise(s,value).cycle.done[Number(index)]=input.checked;})){input.checked=!input.checked;return;}
   if(document.activeElement===document.body&&refocus){
     [...document.querySelectorAll('[data-cycle]')].find(item=>item.dataset.id===value&&item.dataset.index===index)?.focus();
   }
@@ -475,7 +499,19 @@ function validate(data){
   if(!data||data.version!==1||!Array.isArray(data.templates)||!data.templates.every(template)||!ownIds(data.templates)||
      !Array.isArray(data.history)||!data.history.every(w=>workout(w)&&date(w.finished))||!ownIds(data.history)||
      (data.active!==null&&!workout(data.active)))throw Error('Неверный формат');
-  return {version:1,templates:data.templates,active:data.active,history:data.history};
+  const cleanWeight=w=>w==null?null:{
+    mode:w.mode,kg:w.kg,...(w.mode==='items'?{units:w.units}:{}),...(w.body?{body:true}:{})
+  };
+  const cleanTemplate=t=>({id:t.id,name:t.name});
+  const cleanWorkout=w=>({
+    id:w.id,started:w.started,...(w.finished?{finished:w.finished}:{}),
+    exercises:w.exercises.map(e=>({
+      ...cleanTemplate(e),templateId:e.templateId,
+      sets:e.sets.map(set=>({reps:set.reps,weight:cleanWeight(set.weight)})),
+      cycle:e.cycle?{reps:e.cycle.reps,weight:cleanWeight(e.cycle.weight),done:[...e.cycle.done]}:null
+    }))
+  });
+  return {version:1,templates:data.templates.map(cleanTemplate),active:data.active?cleanWorkout(data.active):null,history:data.history.map(cleanWorkout)};
 }
 el('#import').addEventListener('change',async event=>{
   const input=event.target, file=input.files[0];
@@ -490,12 +526,13 @@ el('#import').addEventListener('change',async event=>{
 });
 function invalidBackup(){
   importCopy=null;
-  openDialog('invalid','Импорт JSON','<div class="stack"><p>Выберите выгрузку из «Подхода» размером до 5 МБ.</p><button class="secondary" data-a="close">Закрыть</button></div>');
+  openDialog('invalid','Импорт JSON','<div class="stack"><p>Выберите выгрузку из «Трени» размером до 5 МБ.</p><button class="secondary" data-a="close">Закрыть</button></div>');
 }
 function inspectBackup(json){
   try {
+    if(new Blob([json]).size>5*1024*1024)throw Error('Файл больше 5 МБ');
     importCopy=validate(JSON.parse(json));
-    confirmAction('confirm-import','Импорт JSON','Файл заменит текущие тренировки и шаблоны'+(Cloud.connected()?' на телефоне и в облаке':'')+'.','Импорт');
+    confirmAction('confirm-import','Импорт JSON','В файле тренировок: '+importCopy.history.length+'. Текущие записи будут заменены'+(Cloud.connected()?' на телефоне и в облаке':'')+'. Копия до импорта будет доступна в разделе «Данные».','Импорт');
   } catch { invalidBackup(); }
 }
 window.PodhodFiles={importBackup:inspectBackup,invalidBackup};
@@ -503,7 +540,6 @@ document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&tab==='work'&&!state.active&&!el('#modal').open&&
      Boolean(el('.backup-banner'))!==backupDue())render();
 });
-el('#mark').innerHTML=icon('logo');
 el('[data-a=settings]').innerHTML=icon('gear');
 </script>
 <script src="./cloud.js"></script>

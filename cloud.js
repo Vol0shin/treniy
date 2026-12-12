@@ -66,7 +66,7 @@ const Cloud = (()=>{
       '<button class="auth-help" data-cloud="logout">Выйти</button></div>');
   }
   function auth(signup=false,msg='',email=''){
-    const title='Подход';
+    const title='Треня';
     openDialog('auth',title,'<form id="auth" class="stack auth-form" method="post">'+
       '<div class="auth-tabs"><button type="button" data-cloud="login" aria-pressed="'+(!signup)+'">Вход</button>'+
       '<button type="button" data-cloud="signup" aria-pressed="'+signup+'">Регистрация</button></div>'+
@@ -102,7 +102,7 @@ const Cloud = (()=>{
     }catch{hint.textContent='Не удалось проверить места. Проверь интернет и открой регистрацию снова.'}
     for(const input of form.querySelectorAll('input'))input.disabled=btn.disabled;
   }
-  function message(e){
+  function message(e,signup=false){
     if(e.status===429)return 'Слишком много попыток. Попробуй позже.';
     if(e.code==='email_not_confirmed')return 'Сначала подтверди почту по ссылке из письма.';
     if(e.code==='weak_password')return 'Выбери более сложный пароль.';
@@ -110,6 +110,8 @@ const Cloud = (()=>{
     if(e.code==='invalid_credentials')return 'Проверь почту и пароль.';
     if(e.name==='QuotaExceededError')return 'На телефоне не хватает места.';
     if(e.code==='email_address_not_authorized')return 'Отправка писем на этот адрес пока недоступна.';
+    if(signup&&e.status>=500)return 'Не удалось отправить письмо подтверждения. Попробуй позже.';
+    if(signup&&e.status)return 'Не удалось зарегистрироваться. Проверь почту и повтори.';
     if(e.status)return 'Не удалось войти. Проверь адрес и подтверждение почты.';
     return 'Не удалось подключиться. Проверь интернет и повтори.';
   }
@@ -150,7 +152,7 @@ const Cloud = (()=>{
         }
       }else token=await request('/auth/v1/token?grant_type=password',{email,password});
       await signIn(token);
-    }catch(e){if(form.isConnected)err.textContent=message(e);else note(message(e))}
+    }catch(e){if(form.isConnected)err.textContent=message(e,signup);else note(message(e,signup))}
     finally{authBusy=false;submitButton.disabled=form.elements.email.disabled}
   }
   function confirmation(email){
@@ -223,18 +225,18 @@ const Cloud = (()=>{
   function save(data){
     try{
       if(!session&&legacy){
-        if(read(key)?._cloud){location.reload();return false}
+        if(read(key)?._cloud)return false;
         localStorage.setItem(key,JSON.stringify(data));return true;
       }
       if(!connected()||!sameSession())return false;
       const before=read(key)?._cloud;
-      if(before?.rev!==meta.rev||before.uid!==meta.uid){location.reload();return false}
+      if(before?.rev!==meta.rev||before?.uid!==meta.uid)return false;
       store(data,{...meta,rev:crypto.randomUUID()});
       setStatus(navigator.onLine?'Синхронизация…':'Без сети. Записано на телефоне.');
       queueMicrotask(sync);return true;
     }catch{
       storageIssue=true;
-      openDialog('storage','Не удалось сохранить','<p>Освободи место и повтори действие. Предыдущие записи можно выгрузить в JSON.</p>');
+      saveError('Изменения не сохранены. Освободи место и повтори действие.');
       return false;
     }
   }
@@ -314,6 +316,7 @@ const Cloud = (()=>{
     }
     const entry=await fetchEntry(session);
     if(!sameSession()||leaving)return;
+    if(meta.rev!==rev||read(key)?._cloud?.rev!==rev){again=true;return;}
     if(entry?.revision===rev){
       if(read(key)?._cloud?.rev!==meta.rev)return;
       store(state,{...meta,base:rev});
@@ -342,7 +345,8 @@ const Cloud = (()=>{
       });
     }catch(e){
       if(!session||leaving)return;
-      if([401,403].includes(e.status)||['refresh_token_not_found','refresh_token_already_used','session_not_found'].includes(e.code)){
+      if(e.status===403){setStatus('Облако отклонило запрос. Записи остались на телефоне.');return;}
+      if(e.status===401||['refresh_token_not_found','refresh_token_already_used','session_not_found'].includes(e.code)){
         expire();return;
       }
       setStatus(dirty()?'Пока только на телефоне. Повторим позже.':'Не удалось обновить дневник');
@@ -400,7 +404,7 @@ const Cloud = (()=>{
     const changed=disk._cloud.rev!==meta.rev;
     meta=disk._cloud;
     if(changed){
-      state=validate(disk);conflict=null;close();render();
+      state=validate(disk);conflict=null;render();
     }
     setStatus(dirty()?'На телефоне':'Синхронизировано');
   });
@@ -438,7 +442,36 @@ const Cloud = (()=>{
     }
     if(!legacy)auth();else setStatus('Только на телефоне');
   }
-  return {start,save,visible:()=>showing,settings,connected};
+  const beforeImportKey=()=>originalKey+'.before-import.'+(session?.uid||'local');
+  function saveBeforeImport(data){
+    if(session&&(!connected()||!sameSession())){saveError('Обнови дневник перед импортом.');return false;}
+    try {
+      localStorage.setItem(beforeImportKey(),JSON.stringify(validate(data)));
+      return true;
+    }catch{
+      saveError('Нет места для копии. Импорт остановлен.');
+      return false;
+    }
+  }
+  function importBackupAction(){
+    try {
+      if(localStorage.getItem(beforeImportKey()))return action('before-import','Копия до импорта','download','secondary wide');
+    }catch{}
+    return '';
+  }
+  function downloadBeforeImport(){
+    if(session&&!sameSession())return;
+    const json=localStorage.getItem(beforeImportKey());
+    if(!json)return;
+    const name='trenya-before-import-'+dateKey(new Date())+'.json';
+    if(window.PodhodNative){window.PodhodNative.saveBackup(name,json);return;}
+    const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+    const link=document.createElement('a');
+    link.href=url;link.download=name;
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+  }
+  return {start,save,visible:()=>showing,settings,connected,saveBeforeImport,importBackupAction,downloadBeforeImport};
 })();
 Cloud.start().catch(()=>{
   el('#screen').innerHTML='<div class="panel stack"><h2>Память недоступна</h2><p>Проверь доступ к памяти браузера. Не удаляй данные сайта.</p></div>';
