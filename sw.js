@@ -1,8 +1,8 @@
 'use strict';
 const root = new URL(self.registration.scope);
 const cachePrefix = 'podhod:' + root.pathname + ':';
-const cacheName = cachePrefix + 'a797dd7fc7f01f32';
-const assets = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
+const cacheName = cachePrefix + 'dea8c608ece753ae';
+const assets = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'cloud.js']
   .map(asset => new URL(asset, root).href);
 
 self.addEventListener('install', event => {
