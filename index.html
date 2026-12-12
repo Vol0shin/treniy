@@ -14,7 +14,12 @@
 .stack{display:grid;gap:10px}.list{display:grid;gap:8px}.list-item{width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:15px;padding:12px 13px}.list-item span{display:block}.list-item small{display:block;margin-top:3px}.exercise{display:grid;gap:12px}.exercise .list{gap:5px}.set{display:flex;justify-content:space-between;align-items:center;gap:8px;border-radius:11px;background:#1f111a;padding:6px 8px 6px 12px;min-height:43px}.set span:first-child{color:var(--muted);font-size:13px}.set .icon{width:33px;height:33px}.set .icon svg{width:16px}.control{display:flex;align-items:end;gap:8px}.control label{flex:1;min-width:0}.control button{min-height:46px}.field{display:grid;gap:5px;font-weight:620;font-size:14px;color:var(--muted)}input:not([type=checkbox]),select{border-radius:12px;width:100%;min-width:0;background:#1b1018;color:var(--ink);border:1px solid #69465b;padding:9px 11px;min-height:46px;font-size:16px}.cycle{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}.check{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#21121c;min-height:43px;cursor:pointer}.check input{accent-color:var(--action);width:21px;height:21px;margin:0}.finish{margin-top:18px}.danger{color:#ffabc1}.actions{display:flex;flex-wrap:wrap;gap:8px}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stat{padding:12px 8px;display:grid;gap:4px;text-align:center}.stat b{font-size:clamp(22px,6vw,32px);white-space:nowrap;letter-spacing:-.055em}.stat small{font-size:12px}.month{text-transform:capitalize}.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.calendar .weekday{padding:4px 0}.calendar>small{text-align:center}.progress{height:5px;background:#432537;border-radius:9px;overflow:hidden}.progress span{height:100%;display:block;background:var(--action)}.totals{display:grid;gap:7px}
 dialog{width:min(calc(100% - 24px),460px);max-height:calc(100dvh - 30px);overscroll-behavior:contain;color:var(--ink);padding:20px;background:#2c1924;border:1px solid #674054;border-radius:22px;margin:auto}dialog::backdrop{background:#10070cbd;backdrop-filter:blur(4px)}dialog .row:first-child{margin-bottom:13px}dialog .row:first-child .icon{width:38px;height:38px}dialog .error{color:#ffb3c9;font-size:14px;margin-top:8px}#notice{position:fixed;bottom:calc(83px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:6;background:#572a42;border:1px solid #97617a;padding:9px 13px;border-radius:12px;text-align:center;width:max-content;max-width:90%;font-size:14px}#notice:empty{display:none}.split{display:grid;grid-template-columns:1fr 1fr;gap:8px}[hidden]{display:none!important}@media(max-width:350px){.hero{padding:15px}.control{align-items:stretch;flex-direction:column}.weekday strong{width:26px;height:26px}.week{padding-inline:5px}}
 .weight-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
-.weight-fields .rep-field{grid-column:1}.weight-fields .weight-mode{grid-column:1/-1}
+.weight-fields .rep-field{grid-column:1/-1;text-align:center;padding-bottom:4px}
+.weight-fields .rep-field input{min-height:64px;text-align:center;font-size:32px;font-weight:750;appearance:textfield}
+.weight-fields .rep-field input::-webkit-inner-spin-button,.weight-fields .rep-field input::-webkit-outer-spin-button{appearance:none;margin:0}
+.weight-fields .check,.weight-help{grid-column:1/-1}
+.weight-help{color:var(--muted);font-size:13px}.weight-help summary{cursor:pointer;padding:5px 0}
+.weight-help p+p{margin-top:4px}.cycle-help{font-size:14px}
 .weight-fields .weight-result{align-self:center;text-align:right;font-size:13px;font-weight:650;color:var(--accent)}
 .weight-fields .weight-result:empty{display:none}.weight-fields .field{font-size:13px}
 .set-value{display:grid;justify-items:end;line-height:1.25;gap:3px;text-align:right}.set-value small{font-size:12px}
@@ -88,6 +93,13 @@ const sorted = items => [...items].sort((a,b)=>Date.parse(b.started)-Date.parse(
 const kilos = amount => amount.toLocaleString('ru-RU',{maximumFractionDigits:3})+' кг';
 function describeWeight(weight){
   if(!weight)return '';
+  if(weight.body){
+    if(weight.kg===0)return 'Вес тела';
+    const additional=weight.mode==='items'
+      ? weight.units+' × '+kilos(weight.kg)+' = '+kilos(weight.units*weight.kg)
+      : kilos(weight.kg);
+    return 'Вес тела + '+additional;
+  }
   return weight.mode==='items'
     ? weight.units+' × '+kilos(weight.kg)+' = '+kilos(weight.units*weight.kg)
     : weight.kg===0?'Без веса':kilos(weight.kg);
@@ -97,33 +109,41 @@ function setValue(set){
 }
 function weightFields(repsField,weight=null){
   const grouped=weight?.mode==='items';
+  const body=weight?.body===true;
   return '<div class="weight-fields"><label class="field rep-field">Повторения'+repsField+'</label>'+
-    '<label class="field"><span data-weight-caption>'+(grouped?'Вес 1 шт., кг':'Вес, кг')+'</span><input name="kg" type="text" inputmode="decimal" maxlength="10" value="'+(weight?weight.kg:'')+'"></label>'+
+    '<label class="check"><input name="body" type="checkbox" '+(body?'checked':'')+'>Вес тела</label>'+
     '<label class="field weight-mode">Нагрузка<select name="mode"><option value="total">Общий вес</option><option value="items" '+(grouped?'selected':'')+'>По предметам</option></select></label>'+
+    '<label class="field"><span data-weight-caption>Вес, кг</span><input name="kg" type="text" inputmode="decimal" maxlength="10" value="'+(weight&&(!body||weight.kg>0)?weight.kg:'')+'"></label>'+
     '<label class="field" data-weight-units '+(grouped?'':'hidden')+'>Количество<input name="units" type="number" inputmode="numeric" min="1" max="99" step="1" value="'+(grouped?weight.units:2)+'" '+(grouped?'required':'disabled')+'></label>'+
-    '<output class="weight-result" data-weight-result aria-live="polite">'+(grouped?describeWeight(weight):'')+'</output></div>';
+    '<output class="weight-result" data-weight-result aria-live="polite"></output>'+
+    '<details class="weight-help"><summary>Как указать нагрузку</summary>'+
+    '<p><strong>Общий вес</strong> — вес всего инвентаря за подход. Например, две гантели по 5 кг — это 10 кг.</p>'+
+    '<p><strong>По предметам</strong> — укажи вес одной штуки и количество. «Подход» посчитает общий вес.</p>'+
+    '<p><strong>Вес тела</strong> — для подтягиваний, отжиманий и других упражнений со своим весом. Килограммы можно оставить пустыми или указать только дополнительный вес.</p></details></div>';
 }
 function readWeight(form){
-  const {kg,mode,units}=form.elements, input=kg.value.trim();
+  const {kg,mode,units,body}=form.elements, input=kg.value.trim();
+  const bodyWeight=body.checked?{body:true}:{};
+  if(body.checked&&!input)return {mode:'total',kg:0,body:true};
   if(!input&&mode.value==='total')return null;
   const amount=Number(input.replace(',','.'));
   if(!/^\d{1,4}(?:[.,]\d{1,3})?$/.test(input)||amount>9999||(mode.value==='items'&&amount===0))return undefined;
-  if(mode.value==='total')return {mode:'total',kg:amount};
+  if(mode.value==='total')return {mode:'total',kg:amount,...bodyWeight};
   const count=Number(units.value);
   if(!Number.isInteger(count)||count<1||count>99)return undefined;
-  return {mode:'items',kg:amount,units:count};
+  return {mode:'items',kg:amount,units:count,...bodyWeight};
 }
 function updateWeightFields(form){
   const grouped=form.elements.mode.value==='items';
-  const {kg,units}=form.elements;
-  form.querySelector('[data-weight-caption]').textContent=grouped?'Вес 1 шт., кг':'Вес, кг';
+  const {kg,units,body}=form.elements;
+  form.querySelector('[data-weight-caption]').textContent=grouped?'Вес 1 шт., кг':body.checked?'Доп. вес, кг':'Вес, кг';
   form.querySelector('[data-weight-units]').hidden=!grouped;
-  units.disabled=!grouped;
-  units.required=grouped;
-  kg.required=grouped;
+  units.disabled=!grouped||(body.checked&&!kg.value.trim());
+  units.required=!units.disabled;
+  kg.required=grouped&&!body.checked;
   kg.setCustomValidity('');
   const weight=readWeight(form);
-  form.querySelector('[data-weight-result]').textContent=grouped&&weight?describeWeight(weight):'';
+  form.querySelector('[data-weight-result]').textContent=(grouped||body.checked)&&weight?describeWeight(weight):'';
 }
 function note(message){
   clearTimeout(timer);
@@ -207,12 +227,17 @@ function statistics(){
 }
 function render(){
   const drafts=new Map([...document.querySelectorAll('[data-form=set]')].map(form=>[
-    form.dataset.id,Object.fromEntries(['reps','kg','mode','units'].map(name=>[name,form.elements[name].value]))
+    form.dataset.id,{...Object.fromEntries(['reps','kg','mode','units'].map(name=>[name,form.elements[name].value])),
+      body:form.elements.body.checked, help:form.querySelector('.weight-help').open}
   ]));
   el('#screen').innerHTML=tab==='stats'?statistics():state.active?activeView():home();
   document.querySelectorAll('[data-form=set]').forEach(form=>{
     const draft=drafts.get(form.dataset.id);
-    if(draft)Object.entries(draft).forEach(([name,value])=>{form.elements[name].value=value;});
+    if(draft){
+      for(const name of ['reps','kg','mode','units'])form.elements[name].value=draft[name];
+      form.elements.body.checked=draft.body;
+      form.querySelector('.weight-help').open=draft.help;
+    }
     updateWeightFields(form);
   });
   el('#nav').innerHTML=[['work','Тренировки','lift'],['stats','Статистика','chart']].map(([name,title,glyph])=>'<button data-a="tab" '+dataId(name)+' '+(tab===name?'aria-current="page"':'')+'>'+icon(glyph)+title+'</button>').join('');
@@ -277,7 +302,7 @@ document.addEventListener('click',event=>{
     }
     case 'cycle': {
       const ex=findExercise(state,value);
-      openDialog('cycle','Цикл','<form class="stack" data-form="cycle" '+dataId(value)+'><label class="field">Подходы<input name="count" type="number" inputmode="numeric" min="1" max="50" value="3" required></label>'+
+      openDialog('cycle','Цикл','<p class="muted cycle-help">Задай число подходов и повторения один раз. После каждого подхода ставь галочку. В историю попадут отмеченные подходы.</p><form class="stack section" data-form="cycle" '+dataId(value)+'><label class="field">Подходы<input name="count" type="number" inputmode="numeric" min="1" max="50" value="3" required></label>'+
         weightFields('<input name="reps" type="number" inputmode="numeric" min="1" max="9999" required autofocus>',ex.sets.at(-1)?.weight)+'<button class="primary">Создать</button></form>');
       updateWeightFields(el('[data-form=cycle]'));break;
     }
@@ -366,7 +391,7 @@ document.addEventListener('submit',event=>{
 });
 document.addEventListener('input',event=>{
   const input=event.target;
-  if(['mode','kg','units'].includes(input.name)&&input.form?.querySelector('[data-weight-caption]'))updateWeightFields(input.form);
+  if(['mode','kg','units','body'].includes(input.name)&&input.form?.querySelector('[data-weight-caption]'))updateWeightFields(input.form);
 });
 document.addEventListener('change',event=>{
   const input=event.target;
@@ -413,7 +438,7 @@ function validate(data){
   const string=value=>typeof value==='string'&&value.trim().length>0&&value.length<=100;
   const date=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
   const reps=value=>Number.isInteger(value)&&value>=1&&value<=9999;
-  const weight=w=>w==null||(w&&Number.isFinite(w.kg)&&w.kg>=0&&w.kg<=9999&&
+  const weight=w=>w==null||(w&&(w.body===undefined||typeof w.body==='boolean')&&Number.isFinite(w.kg)&&w.kg>=0&&w.kg<=9999&&
     (w.mode==='total'||(w.mode==='items'&&w.kg>0&&Number.isInteger(w.units)&&w.units>=1&&w.units<=99)));
   const ownIds=list=>new Set(list.map(item=>item.id)).size===list.length;
   const template=t=>t&&string(t.id)&&string(t.name);
