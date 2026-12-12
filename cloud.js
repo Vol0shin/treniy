@@ -36,7 +36,7 @@ const Cloud = (()=>{
   function setStatus(s){
     status=s;
     const label=!session?'Войти':conflict?'Сверить':dirty()?'На телефоне':'Профиль';
-    profile.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'+(label==='Профиль'?'':label);
+    profile.innerHTML='<img src="./pod.webp" alt="" width="40" height="40">'+(label==='Профиль'?'':'<span>'+label+'</span>');
     profile.setAttribute('aria-label',label);
     document.querySelectorAll('[data-status]').forEach(n=>n.textContent=status);
   }
@@ -46,10 +46,11 @@ const Cloud = (()=>{
     setStatus(status);
     if(open){ render();return; }
     el('#nav').replaceChildren();
-    el('#screen').innerHTML='<div class="stack welcome"><div class="hero"><h1>Тренировки</h1>'+
-      '<button class="primary" data-cloud="login">Войти</button></div>'+
+    el('#screen').dataset.view='welcome';
+    el('#screen').innerHTML='<div class="welcome"><div class="showcase"><div class="studio">'+artwork('pod')+'</div></div>'+
+      '<div class="stack"><h1>Тренировки</h1><button class="primary" data-cloud="login">Войти</button>'+
       '<button class="secondary wide" data-cloud="signup">Регистрация</button>'+
-      (legacy?'<button class="auth-help" data-cloud="later">Продолжить на телефоне</button>':'')+'</div>';
+      (legacy?'<button class="auth-help" data-cloud="later">Продолжить на телефоне</button>':'')+'</div></div>';
   }
   function settings(){
     return '<button class="list-item stack session-line" data-cloud="account"><strong>'+
@@ -69,11 +70,18 @@ const Cloud = (()=>{
     openDialog('auth',title,'<form id="auth" class="stack auth-form" method="post">'+
       '<div class="auth-tabs"><button type="button" data-cloud="login" aria-pressed="'+(!signup)+'">Вход</button>'+
       '<button type="button" data-cloud="signup" aria-pressed="'+signup+'">Регистрация</button></div>'+
-      '<label class="field">Почта<input type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" required placeholder="mail@example.com" value="'+escape(email)+'"></label>'+
-      '<label class="field">Пароль<input type="password" name="password" required autocomplete="'+(signup?'new-password':'current-password')+'" '+(signup?'minlength="10" placeholder="От 10 символов"':'')+'></label>'+
+      '<div class="credential">'+icon('mail')+'<input aria-label="Почта" type="email" inputmode="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" required placeholder="Почта" value="'+escape(email)+'"></div>'+
+      '<div class="credential">'+icon('lock')+'<input aria-label="Пароль" type="password" name="password" required autocomplete="'+(signup?'new-password':'current-password')+'" '+(signup?'minlength="10" placeholder="Пароль от 10 символов"':'placeholder="Пароль"')+'>'+
+      '<button class="icon bare" id="reveal" type="button" aria-label="Показать пароль">'+icon('eye')+'</button></div>'+
       '<p class="error" role="alert">'+escape(msg)+'</p>'+
-      '<button type="submit" class="primary">'+(signup?'Зарегистрироваться':'Войти')+'</button>'+
-      (signup?'<small id="capacity" role="status">Проверяем свободные места…</small>':'')+'</form>');
+      (signup?'<small id="capacity" role="status">Проверяем свободные места…</small>':'')+
+      '<button type="submit" class="primary">'+(signup?'Зарегистрироваться':'Войти')+'</button></form>');
+    el('#reveal').onclick=e=>{
+      const field=el('#auth').elements.password,visible=field.type==='password';
+      field.type=visible?'text':'password';
+      e.currentTarget.setAttribute('aria-label',visible?'Скрыть пароль':'Показать пароль');
+      e.currentTarget.innerHTML=icon(visible?'hide':'eye');
+    };
     if(signup)checkCapacity(el('#auth'));
     el('#auth').onsubmit=e=>{
       e.preventDefault();
