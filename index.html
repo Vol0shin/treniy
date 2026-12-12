@@ -269,7 +269,13 @@ function settings(){
 }
 function details(w){
   const sets=workoutSets(w);
+  const active=state.active;
+  const controls=active
+    ? (active.id===w.id?'':'<p class="muted">Сначала заверши текущую тренировку.</p>')+
+      action('active-workout','К текущей тренировке','play','secondary wide')
+    : action('resume','Возобновить тренировку','play','primary wide',dataId(w.id));
   openDialog('detail','Тренировка','<div class="stack"><p class="muted">'+escape(when(w.started))+'</p><p>'+setLabel(sets.length)+' / '+repLabel(sum(sets))+'</p>'+
+    controls+
     w.exercises.map(ex=>{
       const sets=recordedSets(ex);
       return sets.length?'<section class="panel stack"><h3>'+escape(ex.name)+'</h3>'+sets.map((set,i)=>'<div class="row"><span class="muted">Подход '+(i+1)+'</span>'+setValue(set)+'</div>').join('')+'</section>':'';
@@ -323,7 +329,13 @@ document.addEventListener('click',event=>{
       }
       finish();break;
     case 'confirm-finish': close(); finish();break;
-    case 'cancel': confirmAction('confirm-cancel','Отменить тренировку?','Записанные подходы этой тренировки удалятся.','Отменить тренировку');break;
+    case 'cancel':
+      if(state.history.some(w=>w.id===state.active.id)){
+        confirmAction('confirm-cancel','Отменить продолжение?','В истории останется версия до возобновления.','Отменить продолжение');
+      }else{
+        confirmAction('confirm-cancel','Отменить тренировку?','Записанные подходы этой тренировки удалятся.','Отменить тренировку');
+      }
+      break;
     case 'confirm-cancel': close();update(s=>{s.active=null;});break;
     case 'prev': case 'next':
       month=new Date(month.getFullYear(),month.getMonth()+(a==='next'?1:-1),1);selectedDay=null;render();focusAction(a);break;
@@ -331,6 +343,18 @@ document.addEventListener('click',event=>{
       selectedDay=selectedDay===value?null:value;render();[...document.querySelectorAll('[data-a=day]')].find(item=>item.dataset.id===value)?.focus();break;
     case 'clear-day': selectedDay=null;render();break;
     case 'detail': {const w=state.history.find(w=>w.id===value);if(w)details(w);break;}
+    case 'resume': {
+      if(state.active)break;
+      const workout=state.history.find(w=>w.id===value);
+      if(!workout)break;
+      const {finished,...active}=workout;
+      close();tab='work';selectedDay=null;
+      update(s=>{s.active=active;});
+      window.scrollTo(0,0);
+      break;
+    }
+    case 'active-workout':
+      close();tab='work';selectedDay=null;render();window.scrollTo(0,0);break;
     case 'export': exportData();break;
     case 'import':
       if(window.PodhodNative)window.PodhodNative.pickBackup();
@@ -347,7 +371,13 @@ document.addEventListener('click',event=>{
   }
 });
 function finish(){
-  update(s=>{s.history.push({...s.active,finished:new Date().toISOString()});s.active=null;});
+  update(s=>{
+    const workout={...s.active,finished:new Date().toISOString()};
+    const previous=s.history.findIndex(w=>w.id===workout.id);
+    if(previous<0)s.history.push(workout);
+    else s.history[previous]=workout;
+    s.active=null;
+  });
   if(!storageIssue)note('Тренировка сохранена');
   window.scrollTo(0,0);
 }
