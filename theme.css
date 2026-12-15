@@ -328,3 +328,21 @@ dialog::backdrop{background:#fff}
 #sorting .moving{background:#dffadb;box-shadow:0 10px 24px #13291a25;z-index:1}
 #apply-order{position:sticky;bottom:var(--bottom);z-index:2;box-shadow:0 14px 0 14px white}
 .calendar .weekday.in-week:not(.today){background:#e8e2fa;border-radius:14px}
+.stats-title .secondary{min-height:44px;padding:10px 16px;border-radius:22px;background:var(--lilac);color:var(--violet)}
+.stats-title h1,.all-title h1{font-size:clamp(27px,8.5vw,41px)}
+.screen[data-view=overall]{max-width:680px;margin:auto}
+.all-title{justify-content:flex-start;gap:16px;margin-bottom:26px}
+.summary-pair{display:flex;justify-content:space-between;gap:10px;margin-top:18px;font-size:14px;color:var(--muted)}
+.summary-pair b{color:var(--ink);margin-left:3px}
+.month-bars{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;padding:20px 10px 16px}
+.month-bar{display:grid;justify-items:center;gap:9px;font-size:14px}
+.month-bar div{height:94px;width:min(78%,34px);display:flex;align-items:end;border-radius:12px;background:#e4ece6;overflow:hidden}
+.month-bar i{width:100%;border-radius:12px;background:linear-gradient(#a2ed8f,#67ce98)}
+.month-bar:last-child i,.share:nth-child(even) .progress span{background:#a98ae8}
+.shares{gap:24px}
+.share .row{margin-bottom:10px;align-items:baseline}
+.share .row strong{overflow-wrap:anywhere}
+.share b{font-size:15px}
+.share .progress{height:8px;margin:0 0 4px}
+.share .progress span{background:#62c691;border-radius:8px}
+@media(max-width:360px){.summary-pair{font-size:12px}.stats-title .secondary{padding-inline:13px;font-size:14px}}

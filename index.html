@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-ZX9qvnd029wSWJ/Pu6MFU9lSNZiuyNUfulbpGU5Dxlc=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-93Xgnsf6ShYjmD7ykbdEMu5oq/6ECQTzBeTjjAz272k=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>Треня</title>
@@ -241,6 +241,51 @@ function renderExercise(ex){
     (c?'<div class="cycle"><div class="row"><h3>Цикл <span class="pill">'+count+' / '+c.done.length+'</span></h3>'+action('remove-cycle','Убрать цикл','close','icon bare',d)+'</div><div class="progress" role="progressbar" aria-label="Цикл" aria-valuenow="'+count+'" aria-valuemax="'+c.done.length+'"><span style="width:'+100*count/c.done.length+'%"></span></div>'+
     c.done.map((done,i)=>'<label class="check"><input type="checkbox" data-cycle '+d+' data-index="'+i+'" '+(done?'checked':'')+'><span>Подход '+(i+1)+'</span>'+setValue(c)+'</label>').join('')+'</div>':'')+'</article>';
 }
+function overallStats(){
+  const records=state.history;
+  const header='<div class="row all-title">'+action('stats-back','Назад','left')+'<h1>За всё время</h1></div>';
+  if(!records.length)return header+'<p class="panel empty">Завершённых тренировок пока нет</p>';
+  const days=new Set(), months=new Map(), groups=new Map();
+  let sets=0, reps=0;
+  for(const workout of records){
+    const day=dateKey(workout.started);
+    days.add(day);
+    const monthKey=day.slice(0,7);
+    months.set(monthKey,(months.get(monthKey)||0)+1);
+    for(const exercise of workout.exercises){
+      const completed=recordedSets(exercise);
+      if(!completed.length)continue;
+      const item=groups.get(exercise.name)||{name:exercise.name,sets:0,reps:0};
+      const count=completed.reduce((total,set)=>total+set.reps,0);
+      item.sets+=completed.length;
+      item.reps+=count;
+      groups.set(item.name,item);
+      sets+=completed.length;
+      reps+=count;
+    }
+  }
+  const metrics=[[records.length,'Тренировки'],[sets,'Подходы'],[reps,'Повторения']];
+  const totals=metrics.map(([value,title])=>'<div class="panel stat"><b>'+value+'</b><small>'+title+'</small></div>').join('');
+  const now=new Date();
+  const series=range(6).map(i=>{
+    const d=new Date(now.getFullYear(),now.getMonth()-5+i,1);
+    return {d,count:months.get(dateKey(d).slice(0,7))||0};
+  });
+  const peak=Math.max(1,...series.map(item=>item.count));
+  const bars=series.map(({d,count})=>{
+    const caption=label(d,{month:'short'}).replace(/\.$/,'');
+    return '<div class="month-bar"><b>'+count+'</b><div><i style="height:'+100*count/peak+'%"></i></div><small>'+escape(caption)+'</small></div>';
+  }).join('');
+  const rows=[...groups.values()].sort((a,b)=>b.sets-a.sets||b.reps-a.reps).map(item=>{
+    const share=100*item.sets/sets;
+    return '<div class="share"><div class="row"><strong>'+escape(item.name)+'</strong><b>'+ (share<1?'&lt;1':Math.round(share))+'%</b></div>'+
+      '<div class="progress"><span style="width:'+share+'%"></span></div><small>'+setLabel(item.sets)+' / '+repLabel(item.reps)+'</small></div>';
+  }).join('');
+  return header+'<div class="stats">'+totals+'</div>'+
+    '<div class="summary-pair"><span>Дней тренировок <b>'+days.size+'</b></span><span>Упражнений <b>'+groups.size+'</b></span></div>'+
+    '<section class="section"><h2>Тренировки по месяцам</h2><div class="panel month-bars">'+bars+'</div></section>'+
+    (rows?'<section class="section"><h2>Доля подходов</h2><div class="panel shares">'+rows+'</div></section>':'');
+}
 function statistics(){
   const y=month.getFullYear(), m=month.getMonth(), first=new Date(y,m,1), length=new Date(y,m+1,0).getDate();
   const dates=weekRange();
@@ -253,7 +298,7 @@ function statistics(){
     const count=sum(workoutSets({exercises:[ex]}));
     if(count)exercises.set(ex.name,(exercises.get(ex.name)??0)+count);
   }));
-  return '<div class="intro"><h1>Статистика</h1>'+selector+'</div><div class="stats" aria-live="polite">'+[[records.length,'Тренировки'],[sets.length,'Подходы'],[sum(sets),'Повторения']].map(([n,name])=>'<div class="panel stat"><b>'+n+'</b><small>'+name+'</small></div>').join('')+'</div>'+
+  return '<div class="intro"><div class="row stats-title"><h1>Статистика</h1><button class="secondary" data-a="overall">Общая</button></div>'+selector+'</div><div class="stats" aria-live="polite">'+[[records.length,'Тренировки'],[sets.length,'Подходы'],[sum(sets),'Повторения']].map(([n,name])=>'<div class="panel stat"><b>'+n+'</b><small>'+name+'</small></div>').join('')+'</div>'+
     '<section class="section"><div class="row">'+action('prev','Предыдущий месяц','left')+'<h2 class="month">'+escape(label(first,{month:'long',year:'numeric'}).replace(' г.',''))+'</h2>'+action('next','Следующий месяц','right')+'</div><div class="panel calendar">'+
     ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<small>'+d+'</small>').join('')+'<span></span>'.repeat((first.getDay()+6)%7)+range(length).map(i=>{const d=new Date(y,m,i+1);return dayButton(d,days,false,!selectedDay&&d>=dates[0]&&d<=dates[6]);}).join('')+'</div></section>'+
     '<section class="section"><h2>'+(selectedDay?'За день':'За неделю')+'</h2>'+recent(records)+'</section>'+
@@ -265,8 +310,8 @@ function render(){
     form.dataset.id,{...Object.fromEntries(['reps','kg','mode','units'].map(name=>[name,form.elements[name].value])),
       body:form.elements.body.checked, help:form.querySelector('.weight-help').open}
   ]));
-  el('#screen').dataset.view=tab==='stats'?'stats':state.active?'active':'home';
-  el('#screen').innerHTML=tab==='stats'?statistics():state.active?activeView():home();
+  el('#screen').dataset.view=tab!=='work'?tab:state.active?'active':'home';
+  el('#screen').innerHTML=tab==='overall'?overallStats():tab==='stats'?statistics():state.active?activeView():home();
   document.querySelectorAll('[data-form=set]').forEach(form=>{
     const draft=drafts.get(form.dataset.id);
     if(draft){
@@ -277,7 +322,7 @@ function render(){
     updateWeightFields(form);
   });
   el('#nav').innerHTML=[['work','Тренировки','navLift'],['stats','Статистика','navStats']].map(([name,title,glyph])=>
-    '<button data-a="tab" '+dataId(name)+' '+(tab===name?'aria-current="page"':'')+'><span class="nav-icon">'+icon(glyph)+'</span>'+title+'</button>').join('');
+    '<button data-a="tab" '+dataId(name)+' '+((tab==='overall'?'stats':tab)===name?'aria-current="page"':'')+'><span class="nav-icon">'+icon(glyph)+'</span>'+title+'</button>').join('');
 }
 function openDialog(mode,title,content){
   const dialog=el('#modal');
@@ -422,6 +467,10 @@ document.addEventListener('click',event=>{
       break;
     }
     case 'order': editOrder();break;
+    case 'overall':
+      tab='overall';render();window.scrollTo(0,0);focusAction('stats-back');break;
+    case 'stats-back':
+      tab='stats';render();window.scrollTo(0,0);focusAction('overall');break;
     case 'tab': month=weekOffset?weekRange()[3]:new Date();tab=value; selectedDay=null; render(); window.scrollTo(0,0); break;
     case 'settings': settings(); break;
     case 'close': if(dialogMode==='template')picker();else close(); break;

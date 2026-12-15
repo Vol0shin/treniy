@@ -1,7 +1,7 @@
 'use strict';
 const root = new URL(self.registration.scope);
 const cachePrefix = 'podhod:' + root.pathname + ':';
-const cacheName = cachePrefix + '1c1117e4b8c0658d';
+const cacheName = cachePrefix + '960df68d9a88c46b';
 const assets = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'cloud.js', 'theme.css', 'manrope.ttf', 'sport.webp', 'pod.webp']
   .map(asset => new URL(asset, root).href);
 
