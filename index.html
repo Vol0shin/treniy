@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-EEqJuQ0xrafs1/uLKnX+3lNjXkIzUz9EJ2juX9/94Do=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-ZX9qvnd029wSWJ/Pu6MFU9lSNZiuyNUfulbpGU5Dxlc=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>Треня</title>
@@ -25,6 +25,8 @@
 <script>
 'use strict';
 const icons = {
+  sort:'<path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/>',
+  grip:'<path d="M8 6h.1M16 6h.1M8 12h.1M16 12h.1M8 18h.1M16 18h.1" stroke-width="3"/>',
   navLift:'<path d="M9 10.5h6v3H9z" fill="currentColor" stroke="none"/><rect x="4" y="6" width="5" height="12" rx="2"/><rect x="15" y="6" width="5" height="12" rx="2"/><path d="M2 10v4m20-4v4"/>',
   navStats:'<path d="M4 20h16"/><rect x="5" y="11.5" width="2.7" height="5.5" rx="1.35" fill="currentColor" stroke="none"/><rect x="10.65" y="8.5" width="2.7" height="8.5" rx="1.35" fill="currentColor" stroke="none"/><rect x="16.3" y="4.5" width="2.7" height="12.5" rx="1.35" fill="currentColor" stroke="none"/>',
   logo:'<path d="M3 9v6m4-10v14M17 5v14m4-10v6M7 12h10" stroke-width="2.8"/>',
@@ -188,27 +190,45 @@ function backupDue(){
 function lastExportLabel(){
   return backup.lastExport?'Последняя выгрузка: '+when(backup.lastExport):'Выгрузок пока нет';
 }
-function dayButton(d,days,mini=false){
+function dayButton(d,days,mini=false,inWeek=false){
   const key=dateKey(d);
-  const cls=['weekday',days.has(key)?'trained':'',key===dateKey(new Date())?'today':'',key===selectedDay?'selected':''].join(' ');
+  const cls=['weekday',inWeek?'in-week':'',days.has(key)?'trained':'',key===dateKey(new Date())?'today':'',key===selectedDay?'selected':''].join(' ');
   return '<button class="'+cls+'" data-a="day" '+dataId(key)+' aria-pressed="'+(key===selectedDay)+'" aria-label="'+escape(label(d,{day:'numeric',month:'long'})+(days.has(key)?', есть тренировка':''))+'">'+(mini?escape(label(d,{weekday:'short'})):'')+'<strong>'+d.getDate()+'</strong></button>';
 }
+let weekOffset=0;
+function weekRange(){
+  const now=new Date();
+  const monday=now.getDate()-(now.getDay()+6)%7+7*weekOffset;
+  return range(7).map(i=>new Date(now.getFullYear(),now.getMonth(),monday+i));
+}
+function weekHeader(dates){
+  const short=d=>label(d,{day:'numeric',month:'short'}).replace(/\.$/,'');
+  const title=short(dates[0])+' – '+short(dates[6])+(dates[6].getFullYear()!==new Date().getFullYear()?' '+dates[6].getFullYear():'');
+  return '<div class="week-nav">'+action('earlier','Предыдущая неделя','left')+
+    '<div><strong>'+title+'</strong>'+(weekOffset?'<button data-a="today">К текущей неделе</button>':'<small>Эта неделя</small>')+'</div>'+
+    '<button class="icon" data-a="later" aria-label="Следующая неделя" '+(weekOffset===0?'disabled':'')+'>'+icon('right')+'</button></div>';
+}
+function weeklyRecords(dates){
+  const keys=new Set(dates.map(dateKey));
+  return state.history.filter(w=>keys.has(dateKey(w.started)));
+}
 function home(){
-  const now=new Date(), week=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7);
+  const now=new Date();
   const days=new Set(state.history.map(w=>dateKey(w.started)));
-  const weekDays=range(7).map(i=>new Date(week.getFullYear(),week.getMonth(),week.getDate()+i));
+  const weekDays=weekRange();
   const selected=weekDays.find(d=>dateKey(d)===selectedDay);
   return '<div class="intro"><span class="date">'+escape(label(now,{weekday:'long',day:'numeric',month:'long'}))+'</span><h1>Тренировки</h1></div>'+
     '<section class="hero">'+artwork('pod')+'<div class="launch"><h2>Быстрая<br>тренировка</h2>'+action('start','Начать','play','primary')+'</div></section>'+
     (backupDue()?'<aside class="panel backup-banner"><h3>Пора сделать копию</h3><p class="muted">Сохрани тренировки в файлы телефона.</p>'+action('export','Выгрузить JSON','download','secondary')+'</aside>':'')+
-    '<section class="section"><h2>Эта неделя</h2><div class="panel week">'+weekDays.map(d=>dayButton(d,days,true)).join('')+'</div></section>'+
-    '<section class="section"><div class="row"><h2>'+(selected?escape(label(selected,{day:'numeric',month:'long'})):'Последние')+'</h2>'+(selected?action('clear-day','Сбросить дату','close','icon bare'):'')+'</div>'+
-    recent(selected?state.history.filter(w=>dateKey(w.started)===selectedDay):sorted(state.history).slice(0,3))+'</section>';
+    '<section class="section">'+weekHeader(weekDays)+'<div class="panel week">'+weekDays.map(d=>dayButton(d,days,true)).join('')+'</div></section>'+
+    '<section class="section"><div class="row"><h2>'+(selected?escape(label(selected,{day:'numeric',month:'long'})):'За неделю')+'</h2>'+(selected?action('clear-day','Сбросить дату','close','icon bare'):'')+'</div>'+
+    recent(selected?state.history.filter(w=>dateKey(w.started)===selectedDay):weeklyRecords(weekDays))+'</section>';
 }
 function activeView(){
   const w=state.active, sets=workoutSets(w);
   return '<div class="intro workout-head"><span class="date">'+escape(when(w.started))+'</span><h1>Тренировка</h1><p class="muted">'+setLabel(sets.length)+' / '+repLabel(sum(sets))+'</p>'+
     action('picker','Упражнение','plus','primary')+'</div>'+
+    (w.exercises.length>1?action('order','Порядок упражнений','sort','secondary wide'):'')+
     '<section class="section" aria-label="Упражнения">'+w.exercises.map(renderExercise).join('')+'</section>'+
     '<div class="finish actions">'+action('finish','Завершить','tick','secondary')+'<button class="secondary danger" data-a="cancel">Отменить</button></div>';
 }
@@ -223,16 +243,20 @@ function renderExercise(ex){
 }
 function statistics(){
   const y=month.getFullYear(), m=month.getMonth(), first=new Date(y,m,1), length=new Date(y,m+1,0).getDate();
-  const inMonth=state.history.filter(w=>{const d=new Date(w.started);return d.getMonth()===m&&d.getFullYear()===y;});
-  const days=new Set(inMonth.map(w=>dateKey(w.started))), sets=inMonth.flatMap(workoutSets), exercises=new Map();
-  inMonth.forEach(w=>w.exercises.forEach(ex=>{
+  const dates=weekRange();
+  const records=selectedDay?state.history.filter(w=>dateKey(w.started)===selectedDay):weeklyRecords(dates);
+  const days=new Set(state.history.map(w=>dateKey(w.started)));
+  const sets=records.flatMap(workoutSets), exercises=new Map();
+  const period=selectedDay?label(selectedDay+'T12:00:00',{day:'numeric',month:'long',year:'numeric'}):'За неделю';
+  const selector=selectedDay?'<div class="row period"><strong>'+escape(period)+'</strong><button data-a="clear-day">К неделе</button></div>':weekHeader(dates);
+  records.forEach(w=>w.exercises.forEach(ex=>{
     const count=sum(workoutSets({exercises:[ex]}));
     if(count)exercises.set(ex.name,(exercises.get(ex.name)??0)+count);
   }));
-  return '<div class="intro"><h1>Статистика</h1></div><div class="stats">'+[[inMonth.length,'Тренировки'],[sets.length,'Подходы'],[sum(sets),'Повторения']].map(([n,name])=>'<div class="panel stat"><b>'+n+'</b><small>'+name+'</small></div>').join('')+'</div>'+
+  return '<div class="intro"><h1>Статистика</h1>'+selector+'</div><div class="stats" aria-live="polite">'+[[records.length,'Тренировки'],[sets.length,'Подходы'],[sum(sets),'Повторения']].map(([n,name])=>'<div class="panel stat"><b>'+n+'</b><small>'+name+'</small></div>').join('')+'</div>'+
     '<section class="section"><div class="row">'+action('prev','Предыдущий месяц','left')+'<h2 class="month">'+escape(label(first,{month:'long',year:'numeric'}).replace(' г.',''))+'</h2>'+action('next','Следующий месяц','right')+'</div><div class="panel calendar">'+
-    ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<small>'+d+'</small>').join('')+'<span></span>'.repeat((first.getDay()+6)%7)+range(length).map(i=>dayButton(new Date(y,m,i+1),days)).join('')+'</div></section>'+
-    '<section class="section"><div class="row"><h2>'+(selectedDay?escape(label(selectedDay+'T12:00:00',{day:'numeric',month:'long'})):'История за месяц')+'</h2>'+(selectedDay?action('clear-day','Сбросить дату','close','icon bare'):'')+'</div>'+recent(selectedDay?inMonth.filter(w=>dateKey(w.started)===selectedDay):inMonth)+'</section>'+
+    ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<small>'+d+'</small>').join('')+'<span></span>'.repeat((first.getDay()+6)%7)+range(length).map(i=>{const d=new Date(y,m,i+1);return dayButton(d,days,false,!selectedDay&&d>=dates[0]&&d<=dates[6]);}).join('')+'</div></section>'+
+    '<section class="section"><h2>'+(selectedDay?'За день':'За неделю')+'</h2>'+recent(records)+'</section>'+
     (exercises.size?'<section class="section"><h2>По упражнениям</h2><div class="panel totals">'+[...exercises].sort((a,b)=>b[1]-a[1]).map(([name,n])=>'<div class="row"><span>'+escape(name)+'</span><strong>'+n+' повт.</strong></div>').join('')+'</div></section>':'');
 }
 function render(){
@@ -269,6 +293,85 @@ function openDialog(mode,title,content){
   dialog.setAttribute('aria-labelledby','modal-title');
   if(!dialog.open)dialog.showModal();
   dialog.focus({preventScroll:true});
+}
+function editOrder(){
+  const workout=state.active;
+  const original=workout.exercises.map(ex=>ex.id);
+  const rows=workout.exercises.map((ex,i)=>
+    '<li '+dataId(ex.id)+'><span class="handle" aria-hidden="true">'+icon('grip')+'</span>'+
+    '<div class="grow"><strong>'+escape(ex.name)+'</strong><small>'+setLabel(recordedSets(ex).length)+'</small></div>'+
+    '<button data-step="-1" aria-label="Выше: '+escape(ex.name)+'">'+icon('left')+'</button>'+
+    '<button data-step="1" aria-label="Ниже: '+escape(ex.name)+'">'+icon('right')+'</button></li>').join('');
+  openDialog('order','Порядок упражнений',
+    '<ol id="sorting">'+rows+'</ol><button id="apply-order" class="primary wide">Сохранить</button>');
+  const list=el('#sorting');
+  const modal=el('#modal');
+  function limits(){
+    for(const row of list.children){
+      row.querySelector('[data-step="-1"]').disabled=!row.previousElementSibling;
+      row.querySelector('[data-step="1"]').disabled=!row.nextElementSibling;
+    }
+  }
+  limits();
+  list.onclick=e=>{
+    const button=e.target.closest('button');
+    if(!button||button.disabled)return;
+    const row=button.parentElement;
+    if(button.dataset.step==='1')list.insertBefore(row.nextElementSibling,row);
+    else list.insertBefore(row,row.previousElementSibling);
+    limits();
+    row.scrollIntoView({block:'nearest'});
+  };
+  list.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0||!e.target.closest('.handle'))return;
+    e.preventDefault();
+    const row=e.target.closest('li');
+    const before=[...list.children];
+    const start=row.getBoundingClientRect();
+    const offset=e.clientY-start.top;
+    let y=e.clientY,frame;
+    list.setPointerCapture(e.pointerId);
+    row.classList.add('moving');
+    function move(){
+      if(!list.isConnected||!modal.open||!list.hasPointerCapture(e.pointerId)){row.classList.remove('moving');row.style.transform='';return;}
+      const bottom=el('#apply-order').getBoundingClientRect().top;
+      modal.scrollTop+=y<78?-9:y>bottom-30?9:0;
+      const center=y-offset+start.height/2;
+      const next=[...list.children].filter(item=>item!==row).find(item=>{
+        const rect=item.getBoundingClientRect();
+        return center<rect.top+rect.height/2;
+      });
+      if((next||null)!==row.nextElementSibling)list.insertBefore(row,next||null);
+      row.style.transform='';
+      row.style.transform='translateY('+(y-offset-row.getBoundingClientRect().top)+'px)';
+      frame=requestAnimationFrame(move);
+    }
+    list.onpointermove=event=>{if(event.pointerId===e.pointerId)y=event.clientY};
+    list.onpointerup=event=>{
+      if(event.pointerId!==e.pointerId)return;
+      cancelAnimationFrame(frame);
+      y=event.clientY;move();
+    };
+    list.onpointercancel=()=>list.replaceChildren(...before);
+    list.onlostpointercapture=()=>{
+      cancelAnimationFrame(frame);
+      row.classList.remove('moving');
+      row.style.transform='';
+      list.onpointermove=list.onpointerup=list.onpointercancel=list.onlostpointercapture=null;
+      limits();
+    };
+    move();
+  };
+  el('#apply-order').onclick=()=>{
+    if(state.active?.id!==workout.id||JSON.stringify(original)!==JSON.stringify(state.active.exercises.map(ex=>ex.id))){
+      saveError('Список изменился. Открой порядок упражнений заново.');return;
+    }
+    const ids=[...list.children].map(row=>row.dataset.id);
+    if(update(s=>{
+      const byId=new Map(s.active.exercises.map(ex=>[ex.id,ex]));
+      s.active.exercises=ids.map(id=>byId.get(id));
+    })){close();note('Порядок сохранён');}
+  };
 }
 function picker(){
   openDialog('picker','Шаблоны','<div class="picker-list">'+
@@ -311,7 +414,15 @@ document.addEventListener('click',event=>{
   if(!button||button.disabled)return;
   const {a,id:value,index}=button.dataset;
   switch(a){
-    case 'tab': tab=value; selectedDay=null; render(); window.scrollTo(0,0); break;
+    case 'earlier': case 'later': case 'today': {
+      weekOffset=a==='today'?0:Math.min(0,weekOffset+(a==='earlier'?-1:1));
+      selectedDay=null;
+      month=weekOffset?weekRange()[3]:new Date();
+      render();
+      break;
+    }
+    case 'order': editOrder();break;
+    case 'tab': month=weekOffset?weekRange()[3]:new Date();tab=value; selectedDay=null; render(); window.scrollTo(0,0); break;
     case 'settings': settings(); break;
     case 'close': if(dialogMode==='template')picker();else close(); break;
     case 'start':
@@ -358,8 +469,9 @@ document.addEventListener('click',event=>{
     case 'prev': case 'next':
       month=new Date(month.getFullYear(),month.getMonth()+(a==='next'?1:-1),1);selectedDay=null;render();focusAction(a);break;
     case 'day':
-      selectedDay=selectedDay===value?null:value;render();[...document.querySelectorAll('[data-a=day]')].find(item=>item.dataset.id===value)?.focus();break;
-    case 'clear-day': selectedDay=null;render();break;
+      selectedDay=selectedDay===value||!state.history.some(w=>dateKey(w.started)===value)?null:value;
+      render();[...document.querySelectorAll('[data-a=day]')].find(item=>item.dataset.id===value)?.focus();break;
+    case 'clear-day': selectedDay=null;month=weekOffset?weekRange()[3]:new Date();render();break;
     case 'detail': {const w=state.history.find(w=>w.id===value);if(w)details(w);break;}
     case 'resume': {
       if(state.active)break;
