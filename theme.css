@@ -346,3 +346,5 @@ dialog::backdrop{background:#fff}
 .share .progress{height:8px;margin:0 0 4px}
 .share .progress span{background:#62c691;border-radius:8px}
 @media(max-width:360px){.summary-pair{font-size:12px}.stats-title .secondary{padding-inline:13px;font-size:14px}}
+
+.stats .stat:nth-child(4){grid-column:1/-1}
