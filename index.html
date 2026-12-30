@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-TjmCvuSGKJIQvqSKVfCbvtbN2AunrGCxejHioR9arhw=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-15AAI66umWLGdz3qNbb81WryPkKVNLj1i/aAifFHUrs=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>Треня</title>
@@ -177,7 +177,7 @@ function saveError(message){
   error.scrollIntoView({block:'nearest'});
 }
 function update(change){
-  const copy=JSON.parse(JSON.stringify(state));
+  const copy=globalThis.structuredClone?structuredClone(state):JSON.parse(JSON.stringify(state));
   change(copy);
   if(!Cloud.save(copy)){
     if(!storageIssue)saveError('Изменения не сохранены. Открой актуальную версию дневника и повтори.');
@@ -248,14 +248,14 @@ function activeView(){
     '<section class="section" aria-label="Упражнения">'+w.exercises.map(renderExercise).join('')+'</section>'+
     '<div class="finish actions">'+action('finish','Завершить','tick','secondary')+'<button class="secondary danger" data-a="cancel">Отменить</button></div>';
 }
-function renderExercise(ex){
+function renderExercise(ex,position){
   const d=dataId(ex.id), c=ex.cycle, count=c?.done.filter(Boolean).length??0;
   const defaultWeight=ex.sets.length?ex.sets.at(-1).weight:c?.weight;
-  return '<article class="panel exercise"><div class="row"><h2>'+escape(ex.name)+'</h2>'+(!c?action('cycle','Цикл','plus','secondary',d):'')+'</div>'+
+  return '<article class="panel exercise" aria-labelledby="exercise-'+position+'"><div class="row exercise-title"><h2 id="exercise-'+position+'">'+escape(ex.name)+'</h2>'+(!c?action('cycle','Цикл','plus','secondary',d):'')+action('remove-exercise','Убрать упражнение','close','icon bare',d)+'</div>'+
     (ex.sets.length?'<div class="list">'+ex.sets.map((set,i)=>'<div class="set"><span>Подход '+(i+1)+'</span>'+setValue(set)+action('remove-set','Убрать подход '+(i+1),'close','icon bare',d+' data-index="'+i+'"')+'</div>').join('')+'</div>':'')+
-    '<form class="stack set-form" data-form="set" '+d+'>'+weightFields('<input name="reps" aria-label="Повторения: '+escape(ex.name)+'" type="number" inputmode="numeric" min="1" max="9999" step="1" required>',defaultWeight,!!(ex.sets.at(-1)??c)?.minutes)+'<button class="primary">'+icon('plus')+'Подход</button></form>'+
     (c?'<div class="cycle"><div class="row"><h3>Цикл <span class="pill">'+count+' / '+c.done.length+'</span></h3>'+action('remove-cycle','Убрать цикл','close','icon bare',d)+'</div><div class="progress" role="progressbar" aria-label="Цикл" aria-valuenow="'+count+'" aria-valuemax="'+c.done.length+'"><span style="width:'+100*count/c.done.length+'%"></span></div>'+
-    c.done.map((done,i)=>'<label class="check"><input type="checkbox" data-cycle '+d+' data-index="'+i+'" '+(done?'checked':'')+'><span>Подход '+(i+1)+'</span>'+setValue(c)+'</label>').join('')+'</div>':'')+'</article>';
+    c.done.map((done,i)=>'<label class="check"><input type="checkbox" data-cycle '+d+' data-index="'+i+'" '+(done?'checked':'')+'><span>Подход '+(i+1)+'</span>'+setValue(c)+'</label>').join('')+'</div>':'')+
+    '<form class="stack set-form" aria-labelledby="exercise-'+position+'"  data-form="set" '+d+'>'+weightFields('<input name="reps" aria-label="Повторения: '+escape(ex.name)+'" type="number" inputmode="numeric" min="1" max="9999" step="1" required>',defaultWeight,!!(ex.sets.at(-1)??c)?.minutes)+'<button class="primary">'+icon('plus')+'Подход</button></form>'+'</article>';
 }
 function overallStats(){
   const records=state.history;
@@ -321,18 +321,26 @@ function statistics(){
     '<section class="section"><h2>'+(selectedDay?'За день':'За неделю')+'</h2>'+recent(records)+'</section>'+
     (exercises.size?'<section class="section"><h2>По упражнениям</h2><div class="panel totals">'+[...exercises].sort((a,b)=>b[1].length-a[1].length).map(([name,n])=>'<div class="row"><span>'+escape(name)+'</span><strong>'+volume(n)+'</strong></div>').join('')+'</div></section>':'');
 }
+const setForm=id=>[...document.querySelectorAll('[data-form=set]')].find(f=>f.dataset.id===id);
+function showExercise(id=state.active.exercises.at(-1).id){
+  close();
+  setForm(id)?.closest('article').scrollIntoView({block:'start'});
+}
+const valueFields=['minutes','reps','kg','mode','units'];
 function render(){
   if(!Cloud.visible())return;
   const drafts=new Map([...document.querySelectorAll('[data-form=set]')].map(form=>[
-    form.dataset.id,{...Object.fromEntries(['minutes','reps','kg','mode','units'].map(name=>[name,form.elements[name].value])),
+    form.dataset.id,{...Object.fromEntries(valueFields.map(name=>[name,form.elements[name].value])),
       timed:form.elements.timed.checked,      body:form.elements.body.checked, help:form.querySelector('.weight-help').open}
   ]));
   el('#screen').dataset.view=tab!=='work'?tab:state.active?'active':'home';
   el('#screen').innerHTML=tab==='overall'?overallStats():tab==='stats'?statistics():state.active?activeView():home();
   document.querySelectorAll('[data-form=set]').forEach(form=>{
+    const card=form.closest('article');
+    for(const button of card.querySelectorAll('button'))button.setAttribute('aria-describedby',card.getAttribute('aria-labelledby'));
     const draft=drafts.get(form.dataset.id);
     if(draft){
-      for(const name of ['minutes','reps','kg','mode','units'])form.elements[name].value=draft[name];
+      for(const name of valueFields)form.elements[name].value=draft[name];
       form.elements.timed.checked=draft.timed;
       form.elements.body.checked=draft.body;
       form.querySelector('.weight-help').open=draft.help;
@@ -439,8 +447,8 @@ function editOrder(){
 function picker(){
   openDialog('picker','Шаблоны','<div class="picker-list">'+
     state.templates.map(t=>{
-      const added=state.active.exercises.some(e=>e.templateId===t.id);
-      return '<button class="list-item row" data-a="choose" '+dataId(t.id)+' '+(added?'disabled':'')+'><span>'+escape(t.name)+'</span>'+icon(added?'tick':'plus')+'</button>';
+      const added=state.active.exercises.find(e=>e.templateId===t.id);
+      return '<button class="list-item row" data-a="'+(added?'jump':'choose')+'" '+dataId(added?added.id:t.id)+'><span>'+escape(t.name)+'</span>'+(added?icon('right'):icon('plus'))+'</button>';
     }).join('')+'</div>'+action('new-template','Новый шаблон','plus','primary wide'));
 }
 function settings(){
@@ -497,19 +505,29 @@ document.addEventListener('click',event=>{
     case 'picker': picker(); break;
     case 'new-template':
       openDialog('template','Новый шаблон','<form class="stack" data-form="template"><label class="field">Название<input name="name" required maxlength="70" placeholder="Например, сгибания с гантелями"></label><p class="error" hidden></p><button class="primary">Создать</button></form>'); break;
+    case 'jump': showExercise(value);break;
     case 'choose': {
       const template=state.templates.find(t=>t.id===value);
-      if(template&&update(s=>addExercise(s,template))){close();note('Упражнение добавлено');}
+      if(template&&update(s=>addExercise(s,template))){showExercise();}
       break;
     }
     case 'cycle': {
-      const ex=findExercise(state,value);
+      const source=setForm(value);
       openDialog('cycle','Цикл','<p class="muted cycle-help">Отмечай выполненные подходы. Только они попадут в историю.</p><form class="stack section" data-form="cycle" '+dataId(value)+'><label class="field">Подходы<input name="count" type="number" inputmode="numeric" min="1" max="50" value="3" required></label>'+
-        weightFields('<input name="reps" type="number" inputmode="numeric" min="1" max="9999" required>',ex.sets.at(-1)?.weight,[...document.querySelectorAll("[data-form=set]")].find(f=>f.dataset.id===value)?.elements.timed.checked)+'<button class="primary">Создать</button></form>');
-      updateWeightFields(el('[data-form=cycle]'));break;
+        weightFields('<input name="reps" type="number" inputmode="numeric" min="1" max="9999" required>')+'<button class="primary">Создать</button></form>');
+      const target=el('[data-form=cycle]');
+      for(const field of valueFields)target.elements[field].value=source.elements[field].value;
+      for(const field of ['timed','body'])target.elements[field].checked=source.elements[field].checked;
+      updateWeightFields(target);break;
     }
+    case 'remove-exercise':
+      confirmAction('confirm-exercise','Убрать упражнение?',escape(findExercise(state,value).name)+' и все его подходы будут убраны из этой тренировки. Шаблон сохранится.','Убрать',dataId(value));break;
+    case 'confirm-exercise':
+      if(update(s=>{s.active.exercises=s.active.exercises.filter(ex=>ex.id!==value)}))close();break;
     case 'remove-set':
-      if(update(s=>findExercise(s,value).sets.splice(Number(index),1)))note('Подход убран');break;
+      confirmAction('confirm-set','Убрать подход?',escape(findExercise(state,value).name)+' — подход '+(Number(index)+1),'Убрать',dataId(value)+' data-index="'+Number(index)+'"');break;
+    case 'confirm-set':
+      if(update(s=>findExercise(s,value).sets.splice(Number(index),1)))close();break;
     case 'remove-cycle': {
       const c=findExercise(state,value).cycle;
       if(c.done.some(Boolean))confirmAction('confirm-cycle','Убрать цикл?','Отмеченные подходы сохранятся.', 'Убрать',dataId(value));
@@ -602,7 +620,8 @@ document.addEventListener('submit',event=>{
     case 'set': {
       const reps=Number(values.get('reps'));
       if(!update(s=>findExercise(s,value).sets.push(entry)))break;
-      const next=[...document.querySelectorAll('[data-form=set]')].find(item=>item.dataset.id===value);
+      const next=setForm(value);
+      next?.querySelector('button').focus({preventScroll:true});
       if(next&&!timed)next.elements.reps.value=reps;
       if(!storageIssue)note('Подход записан');
       break;
@@ -616,8 +635,7 @@ document.addEventListener('submit',event=>{
       }
       const template={id:id(),name};
       if(!update(s=>{s.templates.push(template);addExercise(s,template);}))break;
-      close();
-      if(!storageIssue)note('Шаблон создан');
+      showExercise();
       break;
     }
     case 'cycle': {

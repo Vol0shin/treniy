@@ -240,9 +240,17 @@ const Cloud = (()=>{
       return false;
     }
   }
+  function invalidateDialog(){
+    if(!el('#modal').open||['account','auth','settings'].includes(dialogMode))return;
+    importCopy=null;
+    close();
+    el('#modal').replaceChildren();
+    note('Дневник обновлён. Открой действие заново.');
+  }
   function adopt(entry){
     const data=validate(entry.journal);
     store(data,{uid:session.uid,rev:entry.revision,base:entry.revision});
+    if(showing)invalidateDialog();
     state=data;
     if(showing)render();
   }
@@ -263,6 +271,10 @@ const Cloud = (()=>{
   }
   function resolveChoice(local,confirmed){
     if(!conflict||!sameSession())return;
+    const disk=read(key);
+    if(meta ? disk?._cloud?.rev!==meta.rev||disk?._cloud?.uid!==meta.uid : !!disk?._cloud){
+      location.reload();return;
+    }
     const {entry}=conflict;
     if(entry&&!confirmed){
       openDialog('compare','Заменить дневник?','<div class="stack"><p>'+
@@ -308,7 +320,7 @@ const Cloud = (()=>{
     if(result?.[0]?.revision===rev){
       const disk=read(key);
       if(disk?._cloud?.uid!==session.uid||disk._cloud.base!==base)return;
-      if(meta.rev!==disk._cloud.rev){state=validate(disk);render()}
+      if(meta.rev!==disk._cloud.rev){invalidateDialog();state=validate(disk);render()}
       store(state,{...disk._cloud,base:rev});
       if(rev!==meta.rev)again=true;
       else setStatus('Синхронизировано');
@@ -404,7 +416,7 @@ const Cloud = (()=>{
     const changed=disk._cloud.rev!==meta.rev;
     meta=disk._cloud;
     if(changed){
-      state=validate(disk);conflict=null;render();
+      invalidateDialog();state=validate(disk);conflict=null;render();
     }
     setStatus(dirty()?'На телефоне':'Синхронизировано');
   });

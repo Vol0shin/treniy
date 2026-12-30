@@ -348,3 +348,12 @@ dialog::backdrop{background:#fff}
 @media(max-width:360px){.summary-pair{font-size:12px}.stats-title .secondary{padding-inline:13px;font-size:14px}}
 
 .stats .stat:nth-child(4){grid-column:1/-1}
+.exercise{scroll-margin-top:84px}
+.exercise-title{flex-wrap:wrap;gap:8px}
+.exercise-title h2{flex:1;min-width:84px;overflow-wrap:anywhere}
+.set .icon{width:44px;height:44px}
+.period button,.week-nav button[data-a=today],.calendar .weekday{min-height:44px}
+.weekday.selected strong{outline:2px solid var(--ink);outline-offset:2px}
+.totals .row{flex-wrap:wrap;gap:6px 12px}
+.totals strong{white-space:normal;max-width:100%;margin-left:auto;text-align:right}
+.picker-list [data-a=jump]{background:#e5f5e8}.picker-list span{overflow-wrap:anywhere;min-width:0}
