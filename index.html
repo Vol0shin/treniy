@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-d8mmRZy89eN1c6wmlSn5qtOyj2DKj5KEH1RcGKeVb2g=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-m/M6llYpj+tEPUgWGI/r6Ua3bXNSLdpnkFR1XklN7pU=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>Треня</title>
@@ -254,13 +254,19 @@ function descriptionView(template){
   return template?.description?'<details class="exercise-description"><summary>Описание</summary><p>'+escape(template.description)+'</p></details>':'';
 }
 function renderExercise(ex,position){
+  const done=ex.cycle?.done||[];
+  const pending=[], completed=[];
+  done.forEach((checked,i)=>(checked?completed:pending).push(i));
+  const visible=new Set([...pending,...completed.reverse()].slice(0,2));
+  const first=ex.sets.length+visible.size-2;
   const d=dataId(ex.id), c=ex.cycle, count=c?.done.filter(Boolean).length??0;
   const defaultWeight=ex.sets.length?ex.sets.at(-1).weight:c?.weight;
   return '<article class="panel exercise" aria-labelledby="exercise-'+position+'"><div class="row exercise-title"><h2 id="exercise-'+position+'">'+escape(ex.name)+'</h2>'+(!c?action('cycle','Цикл','plus','secondary',d):'')+action('remove-exercise','Убрать упражнение','close','icon bare',d)+'</div>'+
     descriptionView(state.templates.find(t=>t.id===ex.templateId))+
-    (ex.sets.length?'<div class="list">'+ex.sets.map((set,i)=>'<div class="set"><span>Подход '+(i+1)+'</span>'+setValue(set)+action('remove-set','Убрать подход '+(i+1),'close','icon bare',d+' data-index="'+i+'"')+'</div>').join('')+'</div>':'')+
+    (ex.sets.length?'<div class="list">'+ex.sets.map((set,i)=>'<div class="set" '+(i<first?'data-extra-set hidden':'')+'><span>Подход '+(i+1)+'</span>'+setValue(set)+action('remove-set','Убрать подход '+(i+1),'close','icon bare',d+' data-index="'+i+'"')+'</div>').join('')+'</div>':'')+
     (c?'<div class="cycle"><div class="row"><h3>Цикл <span class="pill">'+count+' / '+c.done.length+'</span></h3>'+action('remove-cycle','Убрать цикл','close','icon bare',d)+'</div><div class="progress" role="progressbar" aria-label="Цикл" aria-valuenow="'+count+'" aria-valuemax="'+c.done.length+'"><span style="width:'+100*count/c.done.length+'%"></span></div>'+
-    c.done.map((done,i)=>'<label class="check"><input type="checkbox" data-cycle '+d+' data-index="'+i+'" '+(done?'checked':'')+'><span>Подход '+(i+1)+'</span>'+setValue(c)+'</label>').join('')+'</div>':'')+
+    c.done.map((done,i)=>'<label class="check" '+(visible.has(i)?'':'data-extra-set hidden')+'><input type="checkbox" data-cycle '+d+' data-index="'+i+'" '+(done?'checked':'')+'><span>Подход '+(i+1)+'</span>'+setValue(c)+'</label>').join('')+'</div>':'')+
+    (ex.sets.length+done.length>2?'<button type="button" class="set-toggle" data-a="toggle-sets" aria-expanded="false"><span>Развернуть</span>'+icon('right')+'</button>':'')+
     '<form class="stack set-form" aria-labelledby="exercise-'+position+'"  data-form="set" '+d+'>'+weightFields('<input name="reps" aria-label="Повторения: '+escape(ex.name)+'" type="number" inputmode="numeric" min="1" max="9999" step="1" required>',defaultWeight,!!(ex.sets.at(-1)??c)?.minutes)+'<button class="primary">'+icon('plus')+'Подход</button></form>'+'</article>';
 }
 function overallStats(){
@@ -333,11 +339,18 @@ function showExercise(id=state.active.exercises.at(-1).id){
   setForm(id)?.closest('article').scrollIntoView({block:'start'});
 }
 const valueFields=['minutes','reps','kg','mode','units'];
+function expandSets(card,expanded){
+  const toggle=card.querySelector('.set-toggle');
+  if(!toggle)return;
+  toggle.setAttribute('aria-expanded',String(expanded));
+  toggle.querySelector('span').textContent=expanded?'Свернуть':'Развернуть';
+  card.querySelectorAll('[data-extra-set]').forEach(row=>row.hidden=!expanded);
+}
 function render(){
   if(!Cloud.visible())return;
   const drafts=new Map([...document.querySelectorAll('[data-form=set]')].map(form=>[
     form.dataset.id,{...Object.fromEntries(valueFields.map(name=>[name,form.elements[name].value])),
-      timed:form.elements.timed.checked,descriptionOpen:form.closest("article").querySelector(".exercise-description")?.open, body:form.elements.body.checked, help:form.querySelector('.weight-help').open}
+      timed:form.elements.timed.checked,expanded:!!form.closest("article").querySelector('.set-toggle[aria-expanded=true]'),descriptionOpen:form.closest("article").querySelector(".exercise-description")?.open, body:form.elements.body.checked, help:form.querySelector('.weight-help').open}
   ]));
   el('#screen').dataset.view=tab!=='work'?tab:state.active?'active':'home';
   el('#screen').innerHTML=tab==='overall'?overallStats():tab==='stats'?statistics():state.active?activeView():home();
@@ -351,6 +364,7 @@ function render(){
       form.elements.body.checked=draft.body;
       form.querySelector('.weight-help').open=draft.help;
       const description=card.querySelector('.exercise-description');
+      if(draft.expanded)expandSets(card,true);
       if(description)description.open=!!draft.descriptionOpen;
     }
     updateWeightFields(form);
@@ -576,6 +590,9 @@ document.addEventListener('click',event=>{
       confirmAction('confirm-exercise','Убрать упражнение?',escape(findExercise(state,value).name)+' и все его подходы будут убраны из этой тренировки. Шаблон сохранится.','Убрать',dataId(value));break;
     case 'confirm-exercise':
       if(update(s=>{s.active.exercises=s.active.exercises.filter(ex=>ex.id!==value)}))close();break;
+    case 'toggle-sets':
+      expandSets(button.closest('article'),button.getAttribute('aria-expanded')!=='true');
+      button.scrollIntoView({block:'nearest'});break;
     case 'remove-set':
       confirmAction('confirm-set','Убрать подход?',escape(findExercise(state,value).name)+' — подход '+(Number(index)+1),'Убрать',dataId(value)+' data-index="'+Number(index)+'"');break;
     case 'confirm-set':

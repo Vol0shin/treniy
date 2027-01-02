@@ -397,3 +397,8 @@ dialog::backdrop{background:#fff}
 .exercise-description summary{padding:12px 0;color:var(--accent);font-size:14px;font-weight:700}
 .exercise-description p{white-space:pre-wrap;overflow-wrap:anywhere;padding-bottom:14px;font-size:15px;line-height:1.55}
 .library-entry .exercise-description{background:transparent;border-top:1px solid var(--line);border-radius:0}
+
+.exercise .set-toggle{display:inline-flex;align-items:center;justify-self:center;gap:6px;min-height:44px;margin:-10px 0;padding:0 12px;border:0;background:transparent;box-shadow:none;color:var(--accent);font-size:14px;font-weight:650}
+.set-toggle svg{width:16px;height:16px;transform:rotate(90deg)}
+.set-toggle[aria-expanded=true] svg{transform:rotate(-90deg)}
+.exercise .list:has(>.set):not(:has(>.set:not([hidden]))){display:none}
