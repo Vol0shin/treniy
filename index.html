@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-15AAI66umWLGdz3qNbb81WryPkKVNLj1i/aAifFHUrs=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-EGZvRPtauL0EWUKXgn6ROb97YNwWzQDwaiNnGsNFnpc=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>Треня</title>
@@ -25,6 +25,8 @@
 <script>
 'use strict';
 const icons = {
+  folder:'<path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 2h18"/>',
+  pencil:'<path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4"/>',
   sort:'<path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/>',
   grip:'<path d="M8 6h.1M16 6h.1M8 12h.1M16 12h.1M8 18h.1M16 18h.1" stroke-width="3"/>',
   navLift:'<path d="M9 10.5h6v3H9z" fill="currentColor" stroke="none"/><rect x="4" y="6" width="5" height="12" rx="2"/><rect x="15" y="6" width="5" height="12" rx="2"/><path d="M2 10v4m20-4v4"/>',
@@ -55,7 +57,7 @@ let backupKey = 'podhod.backup.v1';
 const id = () => globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)+Math.random().toString(36).slice(2);
 const escape = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const templateNames = ['Бицепс','Отжимания','Приседания','Подтягивания'];
-const initial = () => ({version:1,templates:templateNames.map(name=>({id:id(),name})),active:null,history:[]});
+const initial = () => ({version:1,folders:[],templates:templateNames.map(name=>({id:id(),name})),active:null,history:[]});
 let state = initial(), storageIssue = false;
 let backup = {days:14,lastExport:0};
 function loadBackupSettings(suffix){
@@ -444,12 +446,46 @@ function editOrder(){
     })){close();note('Порядок сохранён');}
   };
 }
+const unfiled={id:'',name:'Без папки'};
+const folderById=key=>state.folders.find(f=>f.id===key)||unfiled;
+const inFolder=(t,key)=>(t.folderId||'')===key;
+const editIcon=(type,item)=>action('edit-'+type,'Изменить '+escape(item.name),'pencil','icon bare',dataId(item.id));
+let currentFolder=null;
 function picker(){
-  openDialog('picker','Шаблоны','<div class="picker-list">'+
-    state.templates.map(t=>{
-      const added=state.active.exercises.find(e=>e.templateId===t.id);
-      return '<button class="list-item row" data-a="'+(added?'jump':'choose')+'" '+dataId(added?added.id:t.id)+'><span>'+escape(t.name)+'</span>'+(added?icon('right'):icon('plus'))+'</button>';
-    }).join('')+'</div>'+action('new-template','Новый шаблон','plus','primary wide'));
+  currentFolder=null;
+  const counts=new Map();
+  for(const t of state.templates)counts.set(t.folderId||'',(counts.get(t.folderId||'')||0)+1);
+  const cards=[...state.folders,unfiled].map(f=>
+    '<button class="folder-card" data-a="folder" '+dataId(f.id)+'>'+icon('folder')+'<small>'+(counts.get(f.id)||0)+'</small><strong>'+escape(f.name)+'</strong></button>').join('');
+  openDialog('picker','Шаблоны','<div class="picker-list">'+cards+'</div><div class="stack">'+
+    action('new-folder','Новая папка','plus','secondary wide')+action('new-template','Новый шаблон','plus','primary wide')+'</div>');
+}
+function folderView(key){
+  const folder=folderById(key);
+  currentFolder=folder.id;
+  const rows=state.templates.filter(t=>inFolder(t,currentFolder)).map(t=>{
+    const added=state.active.exercises.find(e=>e.templateId===t.id);
+    return '<div class="library-row"><button class="row grow" data-a="'+(added?'jump':'choose')+'" '+dataId(added?added.id:t.id)+'><span class="grow">'+escape(t.name)+'</span>'+icon(added?'right':'plus')+'</button>'+editIcon('template',t)+'</div>';
+  }).join('');
+  openDialog('folder',escape(folder.name),'<div class="library-tools">'+action('picker','Все папки','left','secondary')+
+    (currentFolder?editIcon('folder',folder):'')+'</div><div class="stack">'+(rows||'<p class="muted">Папка пуста</p>')+
+    action('new-template','Новый шаблон','plus','primary wide')+'</div>');
+}
+function libraryBack(){
+  if(currentFolder===null)picker();else folderView(currentFolder);
+}
+function libraryForm(type,key){
+  const folder=type==='folder';
+  const item=(folder?state.folders:state.templates).find(t=>t.id===key);
+  const selected=item?.folderId??currentFolder??'';
+  const fields=folder?'<fieldset class="members"><legend>Упражнения</legend>'+state.templates.map(t=>
+    '<label class="check"><input type="checkbox" name="member" value="'+escape(t.id)+'" '+(item&&inFolder(t,key)?'checked':'')+'><span>'+escape(t.name)+
+    (t.folderId&&t.folderId!==key?'<small>'+escape(folderById(t.folderId).name)+'</small>':'')+'</span></label>').join('')+'</fieldset>':
+    '<label class="field">Папка<select name="folderId">'+[unfiled,...state.folders].map(f=>'<option value="'+escape(f.id)+'" '+(selected===f.id?'selected':'')+'>'+escape(f.name)+'</option>').join('')+'</select></label>';
+  openDialog('library',folder?(item?'Изменить папку':'Новая папка'):(item?'Изменить шаблон':'Новый шаблон'),
+    '<form class="stack" data-form="'+type+'" '+dataId(item?.id||'')+'><label class="field">Название<input name="name" required maxlength="100" value="'+escape(item?.name||'')+'" placeholder="'+(folder?'Предплечье':'Сгибания кистей')+'"></label>'+fields+
+    '<p class="error" hidden></p><button class="primary">'+(item?'Сохранить':folder?'Создать папку':'Создать и добавить')+'</button></form>'+
+    (folder&&item?'<button class="secondary wide danger" data-a="delete-folder" '+dataId(key)+'>Удалить папку</button>':''));
 }
 function settings(){
   openDialog('settings','Данные','<div class="stack">'+Cloud.settings()+
@@ -499,12 +535,21 @@ document.addEventListener('click',event=>{
       tab='stats';render();window.scrollTo(0,0);focusAction('overall');break;
     case 'tab': month=weekOffset?weekRange()[3]:new Date();tab=value; selectedDay=null; render(); window.scrollTo(0,0); break;
     case 'settings': settings(); break;
-    case 'close': if(dialogMode==='template')picker();else close(); break;
+    case 'close': if(dialogMode==='folder')picker();else if(dialogMode==='library')libraryBack();else if(dialogMode==='confirm-folder')libraryForm('folder',currentFolder);else close(); break;
     case 'start':
       if(update(s=>{s.active={id:id(),started:new Date().toISOString(),exercises:[]};})){tab='work';render();picker();} break;
     case 'picker': picker(); break;
-    case 'new-template':
-      openDialog('template','Новый шаблон','<form class="stack" data-form="template"><label class="field">Название<input name="name" required maxlength="70" placeholder="Например, сгибания с гантелями"></label><p class="error" hidden></p><button class="primary">Создать</button></form>'); break;
+    case 'folder': folderView(value);break;
+    case 'new-folder':case 'edit-folder': libraryForm('folder',value);break;
+    case 'new-template':case 'edit-template': libraryForm('template',value);break;
+    case 'delete-folder':
+      confirmAction('confirm-folder','Удалить папку?','Упражнения останутся в разделе «Без папки».','Удалить',dataId(value));break;
+    case 'confirm-folder':
+      if(update(s=>{
+        s.folders=s.folders.filter(f=>f.id!==value);
+        for(const t of s.templates)if(t.folderId===value)delete t.folderId;
+      }))picker();
+      break;
     case 'jump': showExercise(value);break;
     case 'choose': {
       const template=state.templates.find(t=>t.id===value);
@@ -626,16 +671,35 @@ document.addEventListener('submit',event=>{
       if(!storageIssue)note('Подход записан');
       break;
     }
-    case 'template': {
+    case 'folder':case 'template': {
+      const folder=form.dataset.form==='folder';
       const name=String(values.get('name')).trim();
-      const duplicate=state.templates.some(t=>t.name.toLocaleLowerCase('ru')===name.toLocaleLowerCase('ru'));
-      if(!name||duplicate){
+      const items=folder?[...state.folders,unfiled]:state.templates;
+      if(!name||items.some(t=>(!value||t.id!==value)&&t.name.toLocaleLowerCase('ru')===name.toLocaleLowerCase('ru'))){
         const error=form.querySelector('.error');error.hidden=false;
-        error.textContent=duplicate?'Такой шаблон уже есть.':'Введите название.';break;
+        error.textContent=name?'Название уже занято.':'Введите название.';break;
       }
-      const template={id:id(),name};
-      if(!update(s=>{s.templates.push(template);addExercise(s,template);}))break;
-      showExercise();
+      const key=value||id(), members=new Set(values.getAll('member'));
+      const destination=values.get('folderId')||'';
+      if(!update(s=>{
+        const list=folder?s.folders:s.templates;
+        const item=value?list.find(t=>t.id===key):{id:key};
+        item.name=name;
+        if(!value)list.push(item);
+        if(folder){
+          for(const t of s.templates){
+            if(members.has(t.id))t.folderId=key;
+            else if(t.folderId===key)delete t.folderId;
+          }
+        }else{
+          if(destination)item.folderId=destination;else delete item.folderId;
+          if(!value)addExercise(s,item);
+          else for(const ex of s.active.exercises)if(ex.templateId===key)ex.name=name;
+        }
+      }))break;
+      if(folder)folderView(key);
+      else if(value)folderView(destination);
+      else showExercise();
       break;
     }
     case 'cycle': {
@@ -702,7 +766,10 @@ function validate(data){
   const cycle=c=>c===null||(c&&validSet(c)&&Array.isArray(c.done)&&c.done.length>=1&&c.done.length<=50&&c.done.every(v=>typeof v==='boolean'));
   const exercise=e=>e&&template(e)&&string(e.templateId)&&Array.isArray(e.sets)&&e.sets.every(set=>set&&validSet(set))&&cycle(e.cycle);
   const workout=w=>w&&string(w.id)&&date(w.started)&&Array.isArray(w.exercises)&&w.exercises.every(exercise)&&ownIds(w.exercises);
-  if(!data||data.version!==1||!Array.isArray(data.templates)||!data.templates.every(template)||!ownIds(data.templates)||
+  const folders=data?.folders??[];
+  if(!Array.isArray(folders)||!folders.every(template)||!ownIds(folders))throw Error('folders');
+  const folderIds=new Set(folders.map(f=>f.id));
+  if(!data||data.version!==1||!Array.isArray(data.templates)||!data.templates.every(t=>template(t)&&(t.folderId==null||folderIds.has(t.folderId)))||!ownIds(data.templates)||
      !Array.isArray(data.history)||!data.history.every(w=>workout(w)&&date(w.finished))||!ownIds(data.history)||
      (data.active!==null&&!workout(data.active)))throw Error('Неверный формат');
   const cleanWeight=w=>w==null?null:{
@@ -717,7 +784,7 @@ function validate(data){
       cycle:e.cycle?{...measure(e.cycle),weight:cleanWeight(e.cycle.weight),done:[...e.cycle.done]}:null
     }))
   });
-  return {version:1,templates:data.templates.map(cleanTemplate),active:data.active?cleanWorkout(data.active):null,history:data.history.map(cleanWorkout)};
+  return {version:1,folders:folders.map(cleanTemplate),templates:data.templates.map(t=>({...cleanTemplate(t),...(t.folderId?{folderId:t.folderId}:{})})),active:data.active?cleanWorkout(data.active):null,history:data.history.map(cleanWorkout)};
 }
 el('#import').addEventListener('change',async event=>{
   const input=event.target, file=input.files[0];

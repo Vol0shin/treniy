@@ -9,7 +9,7 @@ const Cloud = (()=>{
   const read=k=>JSON.parse(localStorage.getItem(k)||'null');
   const profile=el('#profile'), gear=el('[data-a=settings]');
   const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
-  const localChanges=d=>d.active||d.history.length||d.templates.length!==templateNames.length||
+  const localChanges=d=>d.folders?.length||d.active||d.history.length||d.templates.length!==templateNames.length||
     d.templates.some((t,i)=>t.name!==templateNames[i]);
   let session=null, meta=null, legacy=false, showing=false, status='', conflict=null;
   let running=false, again=false, leaving=false, retry=0, authBusy=false;

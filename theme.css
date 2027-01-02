@@ -357,3 +357,35 @@ dialog::backdrop{background:#fff}
 .totals .row{flex-wrap:wrap;gap:6px 12px}
 .totals strong{white-space:normal;max-width:100%;margin-left:auto;text-align:right}
 .picker-list [data-a=jump]{background:#e5f5e8}.picker-list span{overflow-wrap:anywhere;min-width:0}
+
+.folder-card{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;background:var(--fog);padding:16px;border-radius:21px;gap:12px;min-width:0}
+.folder-card svg{color:var(--accent);width:29px;height:29px;fill:#d7f6df}
+.folder-card small{padding:3px 9px;border-radius:20px;background:white}
+.folder-card strong{grid-column:1/-1;overflow-wrap:anywhere;font-size:16px}
+.folder-card:last-child svg{color:var(--violet);fill:var(--lilac)}
+.library-row,.library-tools{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.library-tools{margin-bottom:20px}
+.library-row{background:var(--fog);border-radius:18px;padding:5px 8px}
+.library-row .row{text-align:left;padding:12px 6px;min-height:50px;overflow-wrap:anywhere}
+.library-row .row svg{color:var(--accent)}
+.library-row [data-a=jump]{color:var(--accent)}
+.members{border:none;min-width:0;padding:0;margin:0}
+.members legend{margin-bottom:8px;font-weight:750}
+.members .check{background:var(--fog);margin-bottom:6px;overflow-wrap:anywhere}
+.members small{display:block}
+.members .check:has(:checked){background:#dff7e5}
+[data-mode=library] .danger{margin-top:14px}
+#modal:is([data-mode=folder],[data-mode=library]){background:#122c2540;backdrop-filter:blur(7px)}
+#modal:is([data-mode=folder],[data-mode=library])::backdrop{background:transparent}
+#modal:is([data-mode=folder],[data-mode=library]) .sheet{display:block;min-height:0;width:min(560px,100%);background:white;margin:0 auto;border-radius:30px 30px 0 0;padding:0}
+#modal:is([data-mode=folder],[data-mode=library])[open]{display:flex;align-items:flex-end}
+#modal:is([data-mode=folder],[data-mode=library]) .showcase{display:none}
+#modal:is([data-mode=folder],[data-mode=library]) .sheet-body{width:100%;max-width:none;padding:6px var(--pad) var(--bottom);max-height:calc(90dvh - 60px);overflow:auto}
+#modal:is([data-mode=folder],[data-mode=library]) .top{position:relative;inset:auto;justify-content:flex-end;padding:10px 16px 0;width:100%}
+#modal:is([data-mode=folder],[data-mode=library]) .brand{display:none}
+#modal:is([data-mode=folder],[data-mode=library]) h2{padding-right:52px;overflow-wrap:anywhere}
+[data-mode=library] form>.primary,[data-mode=folder] .primary{position:sticky;bottom:0}
+@media(prefers-reduced-motion:no-preference){
+#modal:is([data-mode=folder],[data-mode=library]) .sheet{animation:riseFolder .23s ease-out}
+@keyframes riseFolder{from{transform:translateY(60px);opacity:.2}}
+}
