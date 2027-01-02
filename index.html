@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-EGZvRPtauL0EWUKXgn6ROb97YNwWzQDwaiNnGsNFnpc=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-d8mmRZy89eN1c6wmlSn5qtOyj2DKj5KEH1RcGKeVb2g=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>Треня</title>
@@ -250,10 +250,14 @@ function activeView(){
     '<section class="section" aria-label="Упражнения">'+w.exercises.map(renderExercise).join('')+'</section>'+
     '<div class="finish actions">'+action('finish','Завершить','tick','secondary')+'<button class="secondary danger" data-a="cancel">Отменить</button></div>';
 }
+function descriptionView(template){
+  return template?.description?'<details class="exercise-description"><summary>Описание</summary><p>'+escape(template.description)+'</p></details>':'';
+}
 function renderExercise(ex,position){
   const d=dataId(ex.id), c=ex.cycle, count=c?.done.filter(Boolean).length??0;
   const defaultWeight=ex.sets.length?ex.sets.at(-1).weight:c?.weight;
   return '<article class="panel exercise" aria-labelledby="exercise-'+position+'"><div class="row exercise-title"><h2 id="exercise-'+position+'">'+escape(ex.name)+'</h2>'+(!c?action('cycle','Цикл','plus','secondary',d):'')+action('remove-exercise','Убрать упражнение','close','icon bare',d)+'</div>'+
+    descriptionView(state.templates.find(t=>t.id===ex.templateId))+
     (ex.sets.length?'<div class="list">'+ex.sets.map((set,i)=>'<div class="set"><span>Подход '+(i+1)+'</span>'+setValue(set)+action('remove-set','Убрать подход '+(i+1),'close','icon bare',d+' data-index="'+i+'"')+'</div>').join('')+'</div>':'')+
     (c?'<div class="cycle"><div class="row"><h3>Цикл <span class="pill">'+count+' / '+c.done.length+'</span></h3>'+action('remove-cycle','Убрать цикл','close','icon bare',d)+'</div><div class="progress" role="progressbar" aria-label="Цикл" aria-valuenow="'+count+'" aria-valuemax="'+c.done.length+'"><span style="width:'+100*count/c.done.length+'%"></span></div>'+
     c.done.map((done,i)=>'<label class="check"><input type="checkbox" data-cycle '+d+' data-index="'+i+'" '+(done?'checked':'')+'><span>Подход '+(i+1)+'</span>'+setValue(c)+'</label>').join('')+'</div>':'')+
@@ -333,7 +337,7 @@ function render(){
   if(!Cloud.visible())return;
   const drafts=new Map([...document.querySelectorAll('[data-form=set]')].map(form=>[
     form.dataset.id,{...Object.fromEntries(valueFields.map(name=>[name,form.elements[name].value])),
-      timed:form.elements.timed.checked,      body:form.elements.body.checked, help:form.querySelector('.weight-help').open}
+      timed:form.elements.timed.checked,descriptionOpen:form.closest("article").querySelector(".exercise-description")?.open, body:form.elements.body.checked, help:form.querySelector('.weight-help').open}
   ]));
   el('#screen').dataset.view=tab!=='work'?tab:state.active?'active':'home';
   el('#screen').innerHTML=tab==='overall'?overallStats():tab==='stats'?statistics():state.active?activeView():home();
@@ -346,6 +350,8 @@ function render(){
       form.elements.timed.checked=draft.timed;
       form.elements.body.checked=draft.body;
       form.querySelector('.weight-help').open=draft.help;
+      const description=card.querySelector('.exercise-description');
+      if(description)description.open=!!draft.descriptionOpen;
     }
     updateWeightFields(form);
   });
@@ -465,7 +471,7 @@ function folderView(key){
   currentFolder=folder.id;
   const rows=state.templates.filter(t=>inFolder(t,currentFolder)).map(t=>{
     const added=state.active.exercises.find(e=>e.templateId===t.id);
-    return '<div class="library-row"><button class="row grow" data-a="'+(added?'jump':'choose')+'" '+dataId(added?added.id:t.id)+'><span class="grow">'+escape(t.name)+'</span>'+icon(added?'right':'plus')+'</button>'+editIcon('template',t)+'</div>';
+    return '<div class="library-entry"><div class="library-row"><button class="row grow" data-a="'+(added?'jump':'choose')+'" '+dataId(added?added.id:t.id)+'><span class="grow">'+escape(t.name)+'</span>'+icon(added?'right':'plus')+'</button>'+editIcon('template',t)+'</div>'+descriptionView(t)+'</div>';
   }).join('');
   openDialog('folder',escape(folder.name),'<div class="library-tools">'+action('picker','Все папки','left','secondary')+
     (currentFolder?editIcon('folder',folder):'')+'</div><div class="stack">'+(rows||'<p class="muted">Папка пуста</p>')+
@@ -481,6 +487,7 @@ function libraryForm(type,key){
   const fields=folder?'<fieldset class="members"><legend>Упражнения</legend>'+state.templates.map(t=>
     '<label class="check"><input type="checkbox" name="member" value="'+escape(t.id)+'" '+(item&&inFolder(t,key)?'checked':'')+'><span>'+escape(t.name)+
     (t.folderId&&t.folderId!==key?'<small>'+escape(folderById(t.folderId).name)+'</small>':'')+'</span></label>').join('')+'</fieldset>':
+    '<label class="field">Описание<textarea name="description" rows="4" maxlength="4000" placeholder="Техника выполнения, положение рук, дыхание">'+escape(item?.description||'')+'</textarea></label>'+
     '<label class="field">Папка<select name="folderId">'+[unfiled,...state.folders].map(f=>'<option value="'+escape(f.id)+'" '+(selected===f.id?'selected':'')+'>'+escape(f.name)+'</option>').join('')+'</select></label>';
   openDialog('library',folder?(item?'Изменить папку':'Новая папка'):(item?'Изменить шаблон':'Новый шаблон'),
     '<form class="stack" data-form="'+type+'" '+dataId(item?.id||'')+'><label class="field">Название<input name="name" required maxlength="100" value="'+escape(item?.name||'')+'" placeholder="'+(folder?'Предплечье':'Сгибания кистей')+'"></label>'+fields+
@@ -685,6 +692,11 @@ document.addEventListener('submit',event=>{
         const list=folder?s.folders:s.templates;
         const item=value?list.find(t=>t.id===key):{id:key};
         item.name=name;
+        if(!folder){
+          const description=values.get('description').trim();
+          if(description)item.description=description;
+          else delete item.description;
+        }
         if(!value)list.push(item);
         if(folder){
           for(const t of s.templates){
@@ -769,7 +781,7 @@ function validate(data){
   const folders=data?.folders??[];
   if(!Array.isArray(folders)||!folders.every(template)||!ownIds(folders))throw Error('folders');
   const folderIds=new Set(folders.map(f=>f.id));
-  if(!data||data.version!==1||!Array.isArray(data.templates)||!data.templates.every(t=>template(t)&&(t.folderId==null||folderIds.has(t.folderId)))||!ownIds(data.templates)||
+  if(!data||data.version!==1||!Array.isArray(data.templates)||!data.templates.every(t=>template(t)&&(t.description==null||typeof t.description==='string'&&t.description.length<=4000)&&(t.folderId==null||folderIds.has(t.folderId)))||!ownIds(data.templates)||
      !Array.isArray(data.history)||!data.history.every(w=>workout(w)&&date(w.finished))||!ownIds(data.history)||
      (data.active!==null&&!workout(data.active)))throw Error('Неверный формат');
   const cleanWeight=w=>w==null?null:{
@@ -784,7 +796,7 @@ function validate(data){
       cycle:e.cycle?{...measure(e.cycle),weight:cleanWeight(e.cycle.weight),done:[...e.cycle.done]}:null
     }))
   });
-  return {version:1,folders:folders.map(cleanTemplate),templates:data.templates.map(t=>({...cleanTemplate(t),...(t.folderId?{folderId:t.folderId}:{})})),active:data.active?cleanWorkout(data.active):null,history:data.history.map(cleanWorkout)};
+  return {version:1,folders:folders.map(cleanTemplate),templates:data.templates.map(t=>({...cleanTemplate(t),...(t.description?{description:t.description}:{}),...(t.folderId?{folderId:t.folderId}:{})})),active:data.active?cleanWorkout(data.active):null,history:data.history.map(cleanWorkout)};
 }
 el('#import').addEventListener('change',async event=>{
   const input=event.target, file=input.files[0];

@@ -389,3 +389,11 @@ dialog::backdrop{background:#fff}
 #modal:is([data-mode=folder],[data-mode=library]) .sheet{animation:riseFolder .23s ease-out}
 @keyframes riseFolder{from{transform:translateY(60px);opacity:.2}}
 }
+
+.field textarea{box-sizing:border-box;font:inherit;font-size:16px;font-weight:500;line-height:1.55;padding:14px 16px;resize:vertical;min-height:110px;width:100%;min-width:0;background:var(--fog);color:var(--ink);border:1px solid var(--line);border-radius:18px}
+.field textarea:focus{outline:2px solid var(--accent)}
+.library-entry{background:var(--fog);border-radius:18px;min-width:0}
+.exercise-description{min-width:0;background:#fff;border-radius:16px;padding:0 14px}
+.exercise-description summary{padding:12px 0;color:var(--accent);font-size:14px;font-weight:700}
+.exercise-description p{white-space:pre-wrap;overflow-wrap:anywhere;padding-bottom:14px;font-size:15px;line-height:1.55}
+.library-entry .exercise-description{background:transparent;border-top:1px solid var(--line);border-radius:0}
