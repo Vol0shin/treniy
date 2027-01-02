@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-m/M6llYpj+tEPUgWGI/r6Ua3bXNSLdpnkFR1XklN7pU=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://zlruarcivpayeqcgwuka.supabase.co; script-src 'self' 'sha256-bxdUA5ShDYEnko1GDZ2MO6N90sMyVJh3fvq6c0gzXD4=' 'sha256-OCGx1pncFSyMQ4XTZtOg7kgzt7HX9ZY2ZlDIGE4/vDA='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>Треня</title>
@@ -257,15 +257,16 @@ function renderExercise(ex,position){
   const done=ex.cycle?.done||[];
   const pending=[], completed=[];
   done.forEach((checked,i)=>(checked?completed:pending).push(i));
-  const visible=new Set([...pending,...completed.reverse()].slice(0,2));
+  const cycleOrder=[...pending,...completed.reverse()];
+  const visible=new Set(cycleOrder.slice(0,2));
   const first=ex.sets.length+visible.size-2;
   const d=dataId(ex.id), c=ex.cycle, count=c?.done.filter(Boolean).length??0;
   const defaultWeight=ex.sets.length?ex.sets.at(-1).weight:c?.weight;
   return '<article class="panel exercise" aria-labelledby="exercise-'+position+'"><div class="row exercise-title"><h2 id="exercise-'+position+'">'+escape(ex.name)+'</h2>'+(!c?action('cycle','Цикл','plus','secondary',d):'')+action('remove-exercise','Убрать упражнение','close','icon bare',d)+'</div>'+
     descriptionView(state.templates.find(t=>t.id===ex.templateId))+
-    (ex.sets.length?'<div class="list">'+ex.sets.map((set,i)=>'<div class="set" '+(i<first?'data-extra-set hidden':'')+'><span>Подход '+(i+1)+'</span>'+setValue(set)+action('remove-set','Убрать подход '+(i+1),'close','icon bare',d+' data-index="'+i+'"')+'</div>').join('')+'</div>':'')+
+    (ex.sets.length?'<div class="list">'+ex.sets.map((set,i)=>'<div class="set" '+(i<first?'data-extra-set hidden':'')+'><span>Подход '+(i+1)+'</span>'+setValue(set)+action('remove-set','Убрать подход '+(i+1),'close','icon bare',d+' data-index="'+i+'"')+'</div>').reverse().join('')+'</div>':'')+
     (c?'<div class="cycle"><div class="row"><h3>Цикл <span class="pill">'+count+' / '+c.done.length+'</span></h3>'+action('remove-cycle','Убрать цикл','close','icon bare',d)+'</div><div class="progress" role="progressbar" aria-label="Цикл" aria-valuenow="'+count+'" aria-valuemax="'+c.done.length+'"><span style="width:'+100*count/c.done.length+'%"></span></div>'+
-    c.done.map((done,i)=>'<label class="check" '+(visible.has(i)?'':'data-extra-set hidden')+'><input type="checkbox" data-cycle '+d+' data-index="'+i+'" '+(done?'checked':'')+'><span>Подход '+(i+1)+'</span>'+setValue(c)+'</label>').join('')+'</div>':'')+
+    cycleOrder.map(i=>'<label class="check" '+(visible.has(i)?'':'data-extra-set hidden')+'><input type="checkbox" data-cycle '+d+' data-index="'+i+'" '+(c.done[i]?'checked':'')+'><span>Подход '+(i+1)+'</span>'+setValue(c)+'</label>').join('')+'</div>':'')+
     (ex.sets.length+done.length>2?'<button type="button" class="set-toggle" data-a="toggle-sets" aria-expanded="false"><span>Развернуть</span>'+icon('right')+'</button>':'')+
     '<form class="stack set-form" aria-labelledby="exercise-'+position+'"  data-form="set" '+d+'>'+weightFields('<input name="reps" aria-label="Повторения: '+escape(ex.name)+'" type="number" inputmode="numeric" min="1" max="9999" step="1" required>',defaultWeight,!!(ex.sets.at(-1)??c)?.minutes)+'<button class="primary">'+icon('plus')+'Подход</button></form>'+'</article>';
 }
